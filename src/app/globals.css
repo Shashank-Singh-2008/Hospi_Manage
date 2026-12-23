@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas: #F7F8F6;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F0F2EE;
+  --color-border: #E1E4DE;
+  --color-border-strong: #CBD0C7;
+
+  --color-sidebar: #15221D;
+  --color-sidebar-hover: #1E3029;
+  --color-sidebar-active: #253C33;
+  --color-sidebar-border: #23362E;
+  --color-sidebar-text: #D7E0DC;
+  --color-sidebar-muted: #8FA199;
+
+  --color-accent: #2D6A4F;
+  --color-accent-hover: #23553E;
+  --color-accent-soft: #E8F0EB;
+  --color-accent-border: #BFD4C8;
+
+  --color-ink: #181D1A;
+  --color-ink-secondary: #4D5650;
+  --color-ink-muted: #707973;
+
+  --color-status-good: #256347;
+  --color-status-good-bg: #E7F2EC;
+  --color-status-warn: #946212;
+  --color-status-warn-bg: #F9F0DF;
+  --color-status-bad: #9E3530;
+  --color-status-bad-bg: #F8E8E7;
+  --color-status-info: #2F5575;
+  --color-status-info-bg: #E8EFF5;
+
+  --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: #F7F8F6;
+  color: #181D1A;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle enterprise scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CFD4CC;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #AEB5AA;
+}
+
+/* Focus rings */
+:focus-visible {
+  outline: 2px solid #2D6A4F;
+  outline-offset: 2px;
+}
+
+/* Print layout: hide chrome, print invoice or report cleanly */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .print-surface {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}
+
+.print-only {
+  display: none;
+}
