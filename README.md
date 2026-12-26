@@ -25,7 +25,9 @@ No separate backend server is needed — all API routes (`src/app/api/**`) and `
 5. **Admissions & Bed Allocation** (`/admissions`) — Ward & Room visual bed grid + Table toggle, live occupancy counters, atomic bed allocation, Maintenance mode toggle, Bed Transfers, Discharges (automatically freeing beds), and Discharge History.
 6. **Billing & Payments** (`/billing`) — Auto-calculated totals in **INR (₹)**, admission-linked room charge estimation, discounts, tax rates, unique invoice numbers (`INV-YYYY-XXXX`), Cash / UPI / Card / Bank Transfer payments, partial/full settlement tracking, printable invoices, and downloadable PDF receipts (`jsPDF`).
 7. **Reports & Analytics** (`/reports`) — 5 database-driven reports (Patient Registration, Appointments, Admissions & Discharges, Bed Occupancy, Revenue & Billing) with date range, department, and doctor filters, Recharts charts, CSV export, and printable layout.
-8. **Settings & Administration** (`/settings`) — Hospital profile configuration, staff user management (admin-only RBAC), doctor directory, password update, and system audit log.
+8. **Settings & Administration** (`/settings`) — Hospital profile configuration, staff user management (admin-only RBAC), doctor directory, password update, explicit Light / Dark mode selector, and system audit log.
+9. **Light & Dark Mode** — Forest-charcoal dark theme synced via `localStorage` and OS preference, toggleable from the login screen, top navigation bar, and Settings. Invoices and reports always print cleanly in light mode.
+10. **Health Monitoring** (`/api/health`) — Public uptime endpoint checking live database connectivity (`postgres` or `sqlite`) with `Cache-Control: no-store`.
 
 ## Quick Start (Local)
 
