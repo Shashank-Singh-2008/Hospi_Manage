@@ -67,3 +67,16 @@ erDiagram
 | Generate bills & record payments | Yes | — | Yes | Yes |
 | Manage hospital settings, staff accounts & doctors | Yes | — | — | — |
 | Update own account password | Yes | Yes | Yes | Yes |
+
+## Theming (Light & Dark Mode)
+
+- Managed by `ThemeProvider` (`src/components/ui/ThemeProvider.tsx`) with `localStorage` persistence (`carewell_theme`) and `prefers-color-scheme` system default.
+- An inline init script in `src/app/layout.tsx` sets `document.documentElement.dataset.theme` before hydration to avoid light-to-dark flash.
+- Toggle buttons live in `AppShell`, `LoginForm`, and **Settings → Account Security → Appearance**.
+- `@media print` forces light mode styling so invoices and reports always print cleanly on paper.
+
+## Dual-Mode Database & Health Check
+
+- **PostgreSQL (`DATABASE_URL` set):** Uses `pg.Pool`, automatically translates `?` placeholders and `CURRENT_TIMESTAMP`, preserves `DATE` strings without UTC drift, runs atomic transactions on a single client, and auto-initializes/seeds on cold start behind a PostgreSQL advisory lock (`pg_advisory_lock`).
+- **SQLite (`DATABASE_URL` empty):** Dynamically loads `node:sqlite` (`./data/hms.db`) for zero-setup local development.
+- **Health endpoint:** `GET /api/health` verifies live DB connectivity (`SELECT 1`) and returns `{ status, service, database, timestamp }` with `Cache-Control: no-store`.
