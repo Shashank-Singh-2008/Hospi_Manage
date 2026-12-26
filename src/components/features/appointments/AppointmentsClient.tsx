@@ -359,6 +359,8 @@ export function AppointmentsClient() {
             <div className="relative flex-1 min-w-[200px] max-w-xs">
               <Search className="w-3.5 h-3.5 text-[#7D8680] absolute left-2.5 top-1/2 -translate-y-1/2" />
               <Input
+                id="appointments-search"
+                name="appointments_search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search patient, doctor, reason..."
@@ -366,6 +368,8 @@ export function AppointmentsClient() {
               />
             </div>
             <Select
+              id="appointments-dept-filter"
+              name="department_id"
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
               className="w-auto min-w-[172px] h-8 text-[12.5px]"
@@ -379,6 +383,8 @@ export function AppointmentsClient() {
               ))}
             </Select>
             <Select
+              id="appointments-status-filter"
+              name="status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="w-auto min-w-[148px] h-8 text-[12.5px]"
@@ -392,6 +398,8 @@ export function AppointmentsClient() {
               ))}
             </Select>
             <Input
+              id="appointments-date-filter"
+              name="appointment_date"
               type="date"
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value)}
