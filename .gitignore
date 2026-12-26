@@ -65,6 +65,11 @@ pnpm-debug.log*
 
 # Coverage & Test Output
 coverage/
+test-results/
+playwright-report/
+.playwright/
+tmp/
+*.pid
 
 # OS & Editor Files
 .DS_Store
