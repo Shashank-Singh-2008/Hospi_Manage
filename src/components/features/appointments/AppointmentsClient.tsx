@@ -61,7 +61,7 @@ export function AppointmentsClient() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(sp.get("search") || "");
   const [statusFilter, setStatusFilter] = useState("");
   const [deptFilter, setDeptFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
@@ -129,6 +129,18 @@ export function AppointmentsClient() {
   useEffect(() => {
     loadMetaAndPatients();
   }, [loadMetaAndPatients]);
+
+  useEffect(() => {
+    const q = sp.get("search");
+    if (q !== null) {
+      setSearch(q);
+      setViewMode("table");
+    }
+    if (sp.get("new") === "1") {
+      setFormError("");
+      setBookOpen(true);
+    }
+  }, [sp]);
 
   useEffect(() => {
     const t = window.setTimeout(fetchAppointments, 180);
@@ -241,13 +253,17 @@ export function AppointmentsClient() {
     if (!reschedTarget || !reschedSlot) return;
     setSaving(true);
     try {
+      const nextStatus =
+        reschedTarget.status === "Cancelled" || reschedTarget.status === "No-show"
+          ? "Scheduled"
+          : reschedTarget.status;
       const res = await fetch(`/api/appointments/${reschedTarget.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           appointment_date: reschedDate,
           slot_time: reschedSlot,
-          status: "Scheduled",
+          status: nextStatus,
         }),
       });
       const data = await res.json();
@@ -282,7 +298,10 @@ export function AppointmentsClient() {
   const shiftMonth = (delta: number) => {
     const [y, m] = calMonth.split("-").map(Number);
     const next = new Date(y, m - 1 + delta, 1);
-    setCalMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`);
+    const nextMonth = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+    setCalMonth(nextMonth);
+    const today = todayISO();
+    setSelectedDay(today.startsWith(nextMonth) ? today : `${nextMonth}-01`);
   };
 
   const monthLabel = useMemo(() => {
@@ -624,7 +643,7 @@ export function AppointmentsClient() {
             </Select>
           </Field>
 
-          <Field label="Department" required>
+          <Field label="Department" hint="Optional — narrows doctor list">
             <Select
               value={deptId}
               onChange={(e) => {

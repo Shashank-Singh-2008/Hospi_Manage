@@ -31,21 +31,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid input" }, { status: 400 });
     }
 
-    const db = getDb();
-    const row = db
-      .prepare("SELECT password_hash FROM users WHERE id = ?")
-      .get(auth.user.id) as { password_hash: string } | undefined;
+    const db = await getDb();
+    const row = await db.get<{ password_hash: string }>(
+      "SELECT password_hash FROM users WHERE id = ?",
+      [auth.user.id]
+    );
 
     if (!row || !verifyPassword(parsed.data.currentPassword, row.password_hash)) {
       return NextResponse.json({ error: "Current password is incorrect" }, { status: 400 });
     }
 
     resetRateLimit(rateKey);
-    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+    await db.run("UPDATE users SET password_hash = ? WHERE id = ?", [
       hashPassword(parsed.data.newPassword),
-      auth.user.id
-    );
-    logActivity("auth", String(auth.user.id), "PASSWORD", `${auth.user.name} updated account password`, auth.user.name);
+      auth.user.id,
+    ]);
+    await logActivity("auth", String(auth.user.id), "PASSWORD", `${auth.user.name} updated account password`, auth.user.name);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Password update error:", err);

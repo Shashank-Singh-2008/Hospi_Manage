@@ -1,18 +1,23 @@
-import { DatabaseSync } from "node:sqlite";
-import fs from "node:fs";
-import path from "node:path";
-import { SCHEMA_SQL } from "./schema";
+import { getDb, isPostgres, withTransaction } from "./index";
 import { seedDatabase } from "./seed";
 
-const configured = process.env.DATABASE_PATH || "./data/hms.db";
-const dbPath = path.isAbsolute(configured) ? configured : path.join(process.cwd(), configured);
-fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+async function main() {
+  const force = process.argv.includes("--force");
+  await getDb();
+  if (force) {
+    const seeded = await withTransaction((tx) => seedDatabase(tx, true));
+    console.log(
+      seeded
+        ? `Reset and seeded ${isPostgres() ? "PostgreSQL" : "SQLite"} database.`
+        : "Database unchanged."
+    );
+  } else {
+    console.log(`${isPostgres() ? "PostgreSQL" : "SQLite"} database schema verified and seeded (pass --force to reset).`);
+  }
+  process.exit(0);
+}
 
-const db = new DatabaseSync(dbPath);
-db.exec("PRAGMA journal_mode = WAL;");
-db.exec("PRAGMA foreign_keys = ON;");
-db.exec(SCHEMA_SQL);
-
-const force = process.argv.includes("--force");
-const seeded = seedDatabase(db, force);
-console.log(seeded ? `Seeded database at ${dbPath}` : `Database already seeded at ${dbPath} (use --force to reset)`);
+main().catch((err) => {
+  console.error("Seed failed:", err);
+  process.exit(1);
+});

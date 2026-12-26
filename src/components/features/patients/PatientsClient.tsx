@@ -100,6 +100,21 @@ export function PatientsClient() {
   const [deleteTarget, setDeleteTarget] = useState<Patient | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Sync URL query param changes (e.g. clicking Global Search or Quick Actions while on /patients)
+  useEffect(() => {
+    const q = sp.get("search");
+    if (q !== null) {
+      setSearch(q);
+      setPage(1);
+    }
+    if (sp.get("new") === "1") {
+      setEditing(null);
+      setForm({ ...EMPTY_FORM, registration_date: todayISO() });
+      setFormError("");
+      setModalOpen(true);
+    }
+  }, [sp]);
+
   const fetchPatients = useCallback(async () => {
     setLoading(true);
     try {

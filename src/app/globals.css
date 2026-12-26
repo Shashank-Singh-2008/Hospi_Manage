@@ -82,11 +82,193 @@ body {
   outline-offset: 2px;
 }
 
-/* Print layout: hide chrome, print invoice or report cleanly */
+/* ==========================================================================
+   Dark Mode — Deep forest-charcoal enterprise healthcare theme
+   Applied when html[data-theme="dark"] is set by ThemeProvider.
+   ========================================================================== */
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+  background-color: #0F1412;
+  color: #E6ECE8;
+}
+
+html[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #2F3C36;
+}
+html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: #3F4F48;
+}
+
+html[data-theme="dark"] :focus-visible {
+  outline-color: #5BB088;
+}
+
+/* Canvas & Surface overrides */
+html[data-theme="dark"] .bg-\[\#F7F8F6\] { background-color: #0F1412; }
+html[data-theme="dark"] .bg-white { background-color: #171E1B; }
+html[data-theme="dark"] .bg-\[\#FAFBFA\] { background-color: #1B2420; }
+html[data-theme="dark"] .bg-\[\#F4F5F2\],
+html[data-theme="dark"] .bg-\[\#F3F5F1\],
+html[data-theme="dark"] .bg-\[\#F3F4F1\],
+html[data-theme="dark"] .bg-\[\#F0F2EE\],
+html[data-theme="dark"] .bg-\[\#EFF2ED\],
+html[data-theme="dark"] .bg-\[\#EAECE7\],
+html[data-theme="dark"] .bg-\[\#ECEEE9\],
+html[data-theme="dark"] .bg-\[\#E8ECE6\] { background-color: #1E2723; }
+html[data-theme="dark"] .bg-\[\#F4F8F5\] { background-color: #16241E; }
+html[data-theme="dark"] .bg-\[\#15221D\] { background-color: #0D1612; }
+
+/* Hover surfaces */
+html[data-theme="dark"] .hover\:bg-\[\#FAFBFA\]:hover { background-color: #1D2622; }
+html[data-theme="dark"] .hover\:bg-\[\#F7F8F6\]:hover,
+html[data-theme="dark"] .hover\:bg-\[\#F3F5F1\]:hover,
+html[data-theme="dark"] .hover\:bg-\[\#ECEEE9\]:hover,
+html[data-theme="dark"] .hover\:bg-\[\#EAECE7\]:hover,
+html[data-theme="dark"] .hover\:bg-\[\#E8ECE6\]:hover { background-color: #242F2A; }
+html[data-theme="dark"] .hover\:bg-\[\#F8E8E7\]:hover { background-color: #361E1D; }
+
+/* Borders */
+html[data-theme="dark"] .border-\[\#E1E4DE\],
+html[data-theme="dark"] .border-\[\#E5E8E2\],
+html[data-theme="dark"] .border-\[\#EAEDE8\],
+html[data-theme="dark"] .border-\[\#ECEEE9\],
+html[data-theme="dark"] .border-\[\#E6E9E3\],
+html[data-theme="dark"] .border-\[\#E7EAE4\],
+html[data-theme="dark"] .border-\[\#DFE3DC\] { border-color: #27322D; }
+html[data-theme="dark"] .border-\[\#D4D8D1\],
+html[data-theme="dark"] .border-\[\#D8DCD5\],
+html[data-theme="dark"] .border-\[\#DDE0DA\],
+html[data-theme="dark"] .border-\[\#DCE0D8\] { border-color: #32403A; }
+html[data-theme="dark"] .border-\[\#23362E\] { border-color: #1D2C26; }
+html[data-theme="dark"] .hover\:border-\[\#BCC3B8\]:hover { border-color: #485A52; }
+
+/* Dividers */
+html[data-theme="dark"] .divide-\[\#ECEEE9\] > :not(:first-child),
+html[data-theme="dark"] .divide-\[\#F0F2EE\] > :not(:first-child) { border-color: #242F2A; }
+
+/* Typography ink colors */
+html[data-theme="dark"] .text-\[\#181D1A\] { color: #E6ECE8; }
+html[data-theme="dark"] .text-\[\#3F4842\] { color: #CDD6D0; }
+html[data-theme="dark"] .text-\[\#4D5650\],
+html[data-theme="dark"] .text-\[\#525B55\] { color: #B4C0B9; }
+html[data-theme="dark"] .text-\[\#667069\],
+html[data-theme="dark"] .text-\[\#707973\],
+html[data-theme="dark"] .text-\[\#767F79\] { color: #8D9C94; }
+html[data-theme="dark"] .text-\[\#7D8680\],
+html[data-theme="dark"] .text-\[\#808983\],
+html[data-theme="dark"] .text-\[\#858E87\],
+html[data-theme="dark"] .text-\[\#9BA39D\] { color: #718078; }
+html[data-theme="dark"] .hover\:text-\[\#181D1A\]:hover { color: #FFFFFF; }
+html[data-theme="dark"] .placeholder\:text-\[\#909892\]::placeholder,
+html[data-theme="dark"] .placeholder\:text-\[\#8A928C\]::placeholder { color: #67756E; }
+
+/* Emerald accent & soft pills */
+html[data-theme="dark"] .text-\[\#2D6A4F\],
+html[data-theme="dark"] .text-\[\#225C41\],
+html[data-theme="dark"] .text-\[\#1E523A\],
+html[data-theme="dark"] .text-\[\#1D4A36\],
+html[data-theme="dark"] .text-\[\#2B6348\] { color: #74C7A1; }
+html[data-theme="dark"] .bg-\[\#E8F0EB\],
+html[data-theme="dark"] .bg-\[\#E7F2EC\] { background-color: #183026; }
+html[data-theme="dark"] .border-\[\#CBE0D4\],
+html[data-theme="dark"] .border-\[\#C6D8CE\],
+html[data-theme="dark"] .border-\[\#C5DDD0\],
+html[data-theme="dark"] .border-\[\#CEE1D6\],
+html[data-theme="dark"] .border-\[\#BFD4C8\],
+html[data-theme="dark"] .border-\[\#A9C4B5\] { border-color: #2A5240; }
+html[data-theme="dark"] .hover\:border-\[\#2D6A4F\]:hover { border-color: #5BB088; }
+html[data-theme="dark"] .hover\:text-\[\#2D6A4F\]:hover { color: #74C7A1; }
+html[data-theme="dark"] .bg-\[\#2D6A4F\] { background-color: #2D6A4F; border-color: #367B5C; }
+html[data-theme="dark"] .hover\:bg-\[\#23553E\]:hover { background-color: #377D5E; }
+
+/* Amber / Warning */
+html[data-theme="dark"] .bg-\[\#F9F0DF\] { background-color: #2E2412; }
+html[data-theme="dark"] .border-\[\#EAD6B3\],
+html[data-theme="dark"] .border-\[\#ECDCBE\],
+html[data-theme="dark"] .border-\[\#E8D0A6\] { border-color: #5A441C; }
+html[data-theme="dark"] .text-\[\#946212\],
+html[data-theme="dark"] .text-\[\#8A5A10\],
+html[data-theme="dark"] .text-\[\#7D500E\] { color: #E8B968; }
+
+/* Red / Danger */
+html[data-theme="dark"] .bg-\[\#F8E8E7\] { background-color: #301B1A; }
+html[data-theme="dark"] .border-\[\#E8C5C2\],
+html[data-theme="dark"] .border-\[\#E6C1BE\],
+html[data-theme="dark"] .border-\[\#EBD1CE\],
+html[data-theme="dark"] .border-\[\#E3B8B5\],
+html[data-theme="dark"] .border-\[\#DFBDBB\] { border-color: #5E2F2C; }
+html[data-theme="dark"] .text-\[\#9E3530\],
+html[data-theme="dark"] .text-\[\#96322D\],
+html[data-theme="dark"] .text-\[\#8A2C27\],
+html[data-theme="dark"] .text-\[\#842925\],
+html[data-theme="dark"] .text-\[\#8A3B37\] { color: #F09A95; }
+html[data-theme="dark"] .hover\:border-\[\#9E3530\]:hover { border-color: #C45650; }
+html[data-theme="dark"] .hover\:border-\[\#946212\]:hover { border-color: #C49135; }
+
+/* Info / Slate */
+html[data-theme="dark"] .bg-\[\#E8EFF5\] { background-color: #172533; }
+html[data-theme="dark"] .border-\[\#C9D8E5\],
+html[data-theme="dark"] .border-\[\#C4D3DF\] { border-color: #2D4761; }
+html[data-theme="dark"] .text-\[\#2F5575\],
+html[data-theme="dark"] .text-\[\#2B4E6E\],
+html[data-theme="dark"] .text-\[\#284763\] { color: #96BEE0; }
+
+/* Bed legend swatches */
+html[data-theme="dark"] .bg-\[\#C8E2D4\] { background-color: #234938; border-color: #3D7C5F; }
+html[data-theme="dark"] .bg-\[\#ECC8C5\] { background-color: #4F2523; border-color: #934642; }
+html[data-theme="dark"] .bg-\[\#F1DEB8\] { background-color: #4D3A1A; border-color: #9C7630; }
+
+/* Disabled inputs */
+html[data-theme="dark"] input:disabled,
+html[data-theme="dark"] select:disabled,
+html[data-theme="dark"] textarea:disabled {
+  background-color: #141A17;
+  color: #718078;
+}
+
+/* Native date/select picker scheme */
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  color-scheme: dark;
+}
+
+/* Recharts dark mode polish */
+html[data-theme="dark"] .recharts-cartesian-grid line {
+  stroke: #26312C;
+}
+html[data-theme="dark"] .recharts-cartesian-axis-line {
+  stroke: #32403A;
+}
+html[data-theme="dark"] .recharts-cartesian-axis-tick text {
+  fill: #8D9C94;
+}
+html[data-theme="dark"] .recharts-default-tooltip {
+  background-color: #1B2420 !important;
+  border-color: #32403A !important;
+  color: #E6ECE8 !important;
+}
+html[data-theme="dark"] .recharts-tooltip-label {
+  color: #E6ECE8 !important;
+}
+html[data-theme="dark"] .recharts-pie-sector path {
+  stroke: #171E1B;
+}
+
+/* Print layout: always print light crisp paper even in dark mode */
 @media print {
-  body {
+  html,
+  html[data-theme="dark"],
+  body,
+  html[data-theme="dark"] body {
     background: #ffffff !important;
     color: #000000 !important;
+    color-scheme: light !important;
+  }
+  html[data-theme="dark"] * {
+    background-color: transparent !important;
+    color: #111111 !important;
+    border-color: #cccccc !important;
   }
   .no-print {
     display: none !important;
@@ -101,6 +283,26 @@ body {
   .print-surface {
     border: none !important;
     box-shadow: none !important;
+    padding: 0 !important;
+  }
+  body:has(.print-modal-root) main > *:not(.print-modal-root) {
+    display: none !important;
+  }
+  .print-modal-root {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+  .print-modal-card {
+    border: none !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    max-height: none !important;
+    width: 100% !important;
+  }
+  .print-modal-body {
+    overflow: visible !important;
     padding: 0 !important;
   }
 }

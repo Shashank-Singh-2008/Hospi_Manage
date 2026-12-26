@@ -6,4 +6,6 @@ export { EmptyState } from "./EmptyState";
 export { Field, Input, Select, Textarea } from "./Field";
 export { Modal } from "./Modal";
 export { PageHeader } from "./PageHeader";
+export { ThemeProvider, useTheme, type Theme } from "./ThemeProvider";
+export { ThemeToggle } from "./ThemeToggle";
 export { ToastProvider, useToast } from "./ToastProvider";

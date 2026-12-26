@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   if (!auth.user) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   try {
-    const db = getDb();
+    const db = await getDb();
     const sp = req.nextUrl.searchParams;
     const search = (sp.get("search") || "").trim();
     const gender = (sp.get("gender") || "").trim();
@@ -47,16 +47,15 @@ export async function GET(req: NextRequest) {
     }
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-    const total = (
-      db.prepare(`SELECT COUNT(*) as c FROM patients ${where}`).get(...params) as { c: number }
-    ).c;
+    const total = Number(
+      (await db.get<{ c: number }>(`SELECT COUNT(*) as c FROM patients ${where}`, params))?.c || 0
+    );
 
     const offset = (page - 1) * pageSize;
-    const patients = db
-      .prepare(
-        `SELECT * FROM patients ${where} ORDER BY ${sortCol} ${sortDir}, id DESC LIMIT ? OFFSET ?`
-      )
-      .all(...params, pageSize, offset);
+    const patients = await db.all(
+      `SELECT * FROM patients ${where} ORDER BY ${sortCol} ${sortDir}, id DESC LIMIT ? OFFSET ?`,
+      [...params, pageSize, offset]
+    );
 
     return NextResponse.json({
       patients,
@@ -86,15 +85,13 @@ export async function POST(req: NextRequest) {
     }
 
     const data = parsed.data;
-    const db = getDb();
+    const db = await getDb();
 
-    // Prevent duplicate patient record with same full name + phone
     const normalizedPhone = data.phone.replace(/\s|-/g, "");
-    const dup = db
-      .prepare(
-        "SELECT patient_code, full_name FROM patients WHERE lower(full_name) = lower(?) AND replace(replace(phone,' ',''),'-','') = ?"
-      )
-      .get(data.full_name, normalizedPhone) as { patient_code: string; full_name: string } | undefined;
+    const dup = await db.get<{ patient_code: string; full_name: string }>(
+      "SELECT patient_code, full_name FROM patients WHERE lower(full_name) = lower(?) AND replace(replace(phone,' ',''),'-','') = ?",
+      [data.full_name, normalizedPhone]
+    );
 
     if (dup) {
       return NextResponse.json(
@@ -105,17 +102,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const patientCode = nextCode("patients", "patient_code", "PT", 1001);
+    const patientCode = await nextCode("patients", "patient_code", "PT", 1001, db);
     const regDate = data.registration_date || todayISO();
 
-    const result = db
-      .prepare(
-        `INSERT INTO patients (
-          patient_code, full_name, dob, gender, blood_group, phone, email,
-          address, emergency_contact_name, emergency_contact_phone, registration_date, notes
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    const newId = await db.insert(
+      `INSERT INTO patients (
+        patient_code, full_name, dob, gender, blood_group, phone, email,
+        address, emergency_contact_name, emergency_contact_phone, registration_date, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         patientCode,
         data.full_name,
         data.dob,
@@ -127,11 +122,12 @@ export async function POST(req: NextRequest) {
         data.emergency_contact_name,
         data.emergency_contact_phone,
         regDate,
-        data.notes || null
-      );
+        data.notes || null,
+      ]
+    );
 
-    const created = db.prepare("SELECT * FROM patients WHERE id = ?").get(result.lastInsertRowid);
-    logActivity(
+    const created = await db.get("SELECT * FROM patients WHERE id = ?", [newId]);
+    await logActivity(
       "patient",
       patientCode,
       "CREATE",

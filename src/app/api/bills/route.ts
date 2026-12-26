@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, logActivity, nextCode } from "@/db";
+import { getDb, logActivity, nextCode, withTransaction } from "@/db";
 import { requireSession } from "@/lib/auth";
 import { addDaysISO, todayISO } from "@/lib/utils";
 import { billSchema } from "@/lib/validation";
@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   if (!auth.user) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   try {
-    const db = getDb();
+    const db = await getDb();
     const sp = req.nextUrl.searchParams;
     const search = (sp.get("search") || "").trim();
     const status = (sp.get("status") || "").trim();
@@ -27,32 +27,29 @@ export async function GET(req: NextRequest) {
     }
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-    const bills = db
-      .prepare(
-        `SELECT b.*,
-          p.full_name as patient_name, p.patient_code, p.phone as patient_phone,
-          p.address as patient_address, p.email as patient_email,
-          adm.admission_code
-         FROM bills b
-         JOIN patients p ON p.id = b.patient_id
-         LEFT JOIN admissions adm ON adm.id = b.admission_id
-         ${where}
-         ORDER BY b.bill_date DESC, b.id DESC`
-      )
-      .all(...params);
+    const bills = await db.all(
+      `SELECT b.*,
+        p.full_name as patient_name, p.patient_code, p.phone as patient_phone,
+        p.address as patient_address, p.email as patient_email,
+        adm.admission_code
+       FROM bills b
+       JOIN patients p ON p.id = b.patient_id
+       LEFT JOIN admissions adm ON adm.id = b.admission_id
+       ${where}
+       ORDER BY b.bill_date DESC, b.id DESC`,
+      params
+    );
 
-    const summary = db
-      .prepare(
-        `SELECT
-          COALESCE(SUM(total_amount), 0) as total_billed,
-          COALESCE(SUM(amount_paid), 0) as total_collected,
-          COALESCE(SUM(balance_amount), 0) as total_outstanding,
-          SUM(CASE WHEN status = 'Paid' THEN 1 ELSE 0 END) as paid_count,
-          SUM(CASE WHEN status = 'Partially Paid' THEN 1 ELSE 0 END) as partial_count,
-          SUM(CASE WHEN status = 'Unpaid' THEN 1 ELSE 0 END) as unpaid_count
-         FROM bills`
-      )
-      .get();
+    const summary = await db.get(
+      `SELECT
+        COALESCE(SUM(total_amount), 0) as total_billed,
+        COALESCE(SUM(amount_paid), 0) as total_collected,
+        COALESCE(SUM(balance_amount), 0) as total_outstanding,
+        SUM(CASE WHEN status = 'Paid' THEN 1 ELSE 0 END) as paid_count,
+        SUM(CASE WHEN status = 'Partially Paid' THEN 1 ELSE 0 END) as partial_count,
+        SUM(CASE WHEN status = 'Unpaid' THEN 1 ELSE 0 END) as unpaid_count
+       FROM bills`
+    );
 
     return NextResponse.json({ bills, summary });
   } catch (err) {
@@ -76,13 +73,30 @@ export async function POST(req: NextRequest) {
     }
 
     const data = parsed.data;
-    const db = getDb();
+    const db = await getDb();
 
-    const patient = db
-      .prepare("SELECT id, full_name FROM patients WHERE id = ?")
-      .get(data.patient_id) as { id: number; full_name: string } | undefined;
+    const patient = await db.get<{ id: number; full_name: string }>(
+      "SELECT id, full_name FROM patients WHERE id = ?",
+      [data.patient_id]
+    );
     if (!patient) {
       return NextResponse.json({ error: "Patient not found" }, { status: 404 });
+    }
+
+    if (data.admission_id) {
+      const adm = await db.get<{ id: number; patient_id: number }>(
+        "SELECT id, patient_id FROM admissions WHERE id = ?",
+        [data.admission_id]
+      );
+      if (!adm) {
+        return NextResponse.json({ error: "Linked admission not found" }, { status: 404 });
+      }
+      if (Number(adm.patient_id) !== data.patient_id) {
+        return NextResponse.json(
+          { error: "Selected admission does not belong to the selected patient" },
+          { status: 400 }
+        );
+      }
     }
 
     const subtotal =
@@ -111,21 +125,18 @@ export async function POST(req: NextRequest) {
     const billDate = data.bill_date || todayISO();
     const dueDate = data.due_date || addDaysISO(billDate, 7);
     const year = billDate.slice(0, 4);
-    const invoiceNumber = nextCode("bills", "invoice_number", `INV-${year}`, 1001);
 
-    db.exec("BEGIN TRANSACTION");
-    try {
-      const res = db
-        .prepare(
-          `INSERT INTO bills (
-            invoice_number, patient_id, admission_id, bill_date, due_date,
-            consultation_charges, room_charges, medication_charges, lab_charges, other_charges,
-            subtotal, discount, tax_rate, tax_amount, total_amount, amount_paid, balance_amount,
-            status, notes, created_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        )
-        .run(
-          invoiceNumber,
+    const { bill, invoiceNumber } = await withTransaction(async (tx) => {
+      const invNo = await nextCode("bills", "invoice_number", `INV-${year}`, 1001, tx);
+      const billId = await tx.insert(
+        `INSERT INTO bills (
+          invoice_number, patient_id, admission_id, bill_date, due_date,
+          consultation_charges, room_charges, medication_charges, lab_charges, other_charges,
+          subtotal, discount, tax_rate, tax_amount, total_amount, amount_paid, balance_amount,
+          status, notes, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          invNo,
           data.patient_id,
           data.admission_id || null,
           billDate,
@@ -144,17 +155,16 @@ export async function POST(req: NextRequest) {
           balanceAmount,
           status,
           data.notes || null,
-          auth.user.name
-        );
-
-      const billId = Number(res.lastInsertRowid);
-      const insertItem = db.prepare(
-        "INSERT INTO bill_items (bill_id, category, description, quantity, unit_price, amount) VALUES (?, ?, ?, ?, ?, ?)"
+          auth.user.name,
+        ]
       );
 
       if (data.items && data.items.length > 0) {
         for (const it of data.items) {
-          insertItem.run(billId, it.category, it.description, it.quantity, it.unit_price, it.quantity * it.unit_price);
+          await tx.insert(
+            "INSERT INTO bill_items (bill_id, category, description, quantity, unit_price, amount) VALUES (?, ?, ?, ?, ?, ?)",
+            [billId, it.category, it.description, it.quantity, it.unit_price, it.quantity * it.unit_price]
+          );
         }
       } else {
         const categories: [string, string, number][] = [
@@ -165,50 +175,51 @@ export async function POST(req: NextRequest) {
           ["Other", "Other hospital service charges", data.other_charges],
         ];
         for (const [cat, desc, amt] of categories) {
-          if (amt > 0) insertItem.run(billId, cat, desc, 1, amt, amt);
+          if (amt > 0) {
+            await tx.insert(
+              "INSERT INTO bill_items (bill_id, category, description, quantity, unit_price, amount) VALUES (?, ?, ?, ?, ?, ?)",
+              [billId, cat, desc, 1, amt, amt]
+            );
+          }
         }
       }
 
       if (initialPayAmt > 0 && data.initial_payment) {
-        const payCode = nextCode("payments", "payment_code", "PAY", 1001);
-        db.prepare(
+        const payCode = await nextCode("payments", "payment_code", "PAY", 1001, tx);
+        await tx.insert(
           `INSERT INTO payments (
             payment_code, bill_id, amount, payment_method, payment_date, reference_number, notes, recorded_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(
-          payCode,
-          billId,
-          initialPayAmt,
-          data.initial_payment.payment_method,
-          billDate,
-          data.initial_payment.reference_number || null,
-          "Initial payment recorded at invoice generation",
-          auth.user.name
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            payCode,
+            billId,
+            initialPayAmt,
+            data.initial_payment.payment_method,
+            billDate,
+            data.initial_payment.reference_number || null,
+            "Initial payment recorded at invoice generation",
+            auth.user.name,
+          ]
         );
       }
 
-      db.exec("COMMIT");
-
-      const created = db
-        .prepare(
-          `SELECT b.*, p.full_name as patient_name, p.patient_code
-           FROM bills b JOIN patients p ON p.id = b.patient_id WHERE b.id = ?`
-        )
-        .get(billId);
-
-      logActivity(
-        "bill",
-        invoiceNumber,
-        "CREATE",
-        `Generated invoice ${invoiceNumber} for ${patient.full_name} (₹${totalAmount.toLocaleString("en-IN")})`,
-        auth.user.name
+      const created = await tx.get(
+        `SELECT b.*, p.full_name as patient_name, p.patient_code
+         FROM bills b JOIN patients p ON p.id = b.patient_id WHERE b.id = ?`,
+        [billId]
       );
+      return { bill: created, invoiceNumber: invNo };
+    });
 
-      return NextResponse.json({ bill: created }, { status: 201 });
-    } catch (inner) {
-      db.exec("ROLLBACK");
-      throw inner;
-    }
+    await logActivity(
+      "bill",
+      invoiceNumber,
+      "CREATE",
+      `Generated invoice ${invoiceNumber} for ${patient.full_name} (₹${totalAmount.toLocaleString("en-IN")})`,
+      auth.user.name
+    );
+
+    return NextResponse.json({ bill }, { status: 201 });
   } catch (err) {
     console.error("Bills POST error:", err);
     return NextResponse.json({ error: "Failed to generate bill" }, { status: 500 });

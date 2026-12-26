@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail, AlertCircle, ShieldCheck } from "lucide-react";
-import { Button, Field, Input, Modal } from "@/components/ui";
+import { Button, Field, Input, Modal, ThemeToggle } from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
 import { DEMO_ACCOUNTS } from "@/config/navigation";
 
@@ -113,7 +113,10 @@ export function LoginForm() {
       </section>
 
       {/* Right Sign-In Column */}
-      <section className="lg:col-span-7 xl:col-span-7 flex items-center justify-center p-6 sm:p-12">
+      <section className="relative lg:col-span-7 xl:col-span-7 flex items-center justify-center p-6 sm:p-12">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+          <ThemeToggle />
+        </div>
         <div className="w-full max-w-[400px]">
           <div className="mb-7">
             <h2 className="text-[21px] font-semibold tracking-[-0.02em] text-[#181D1A]">

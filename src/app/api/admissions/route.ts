@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, logActivity, nextCode } from "@/db";
+import { getDb, logActivity, nextCode, withTransaction } from "@/db";
 import { requireSession } from "@/lib/auth";
 import { admissionSchema } from "@/lib/validation";
 
@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   if (!auth.user) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   try {
-    const db = getDb();
+    const db = await getDb();
     const status = req.nextUrl.searchParams.get("status") || "";
     const search = (req.nextUrl.searchParams.get("search") || "").trim();
 
@@ -27,24 +27,23 @@ export async function GET(req: NextRequest) {
     }
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-    const admissions = db
-      .prepare(
-        `SELECT adm.*,
-          p.full_name as patient_name, p.patient_code, p.phone as patient_phone,
-          p.gender as patient_gender, p.blood_group as patient_blood_group,
-          d.name as doctor_name, dep.name as department_name,
-          w.name as ward_name, r.room_number, b.bed_number, b.daily_rate as bed_daily_rate
-         FROM admissions adm
-         JOIN patients p ON p.id = adm.patient_id
-         JOIN doctors d ON d.id = adm.doctor_id
-         JOIN departments dep ON dep.id = adm.department_id
-         JOIN wards w ON w.id = adm.ward_id
-         JOIN rooms r ON r.id = adm.room_id
-         JOIN beds b ON b.id = adm.bed_id
-         ${where}
-         ORDER BY CASE WHEN adm.status = 'Admitted' THEN 0 ELSE 1 END, adm.admission_date DESC, adm.id DESC`
-      )
-      .all(...params);
+    const admissions = await db.all(
+      `SELECT adm.*,
+        p.full_name as patient_name, p.patient_code, p.phone as patient_phone,
+        p.gender as patient_gender, p.blood_group as patient_blood_group,
+        d.name as doctor_name, dep.name as department_name,
+        w.name as ward_name, r.room_number, b.bed_number, b.daily_rate as bed_daily_rate
+       FROM admissions adm
+       JOIN patients p ON p.id = adm.patient_id
+       JOIN doctors d ON d.id = adm.doctor_id
+       JOIN departments dep ON dep.id = adm.department_id
+       JOIN wards w ON w.id = adm.ward_id
+       JOIN rooms r ON r.id = adm.room_id
+       JOIN beds b ON b.id = adm.bed_id
+       ${where}
+       ORDER BY CASE WHEN adm.status = 'Admitted' THEN 0 ELSE 1 END, adm.admission_date DESC, adm.id DESC`,
+      params
+    );
 
     return NextResponse.json({ admissions });
   } catch (err) {
@@ -68,103 +67,104 @@ export async function POST(req: NextRequest) {
     }
 
     const data = parsed.data;
-    const db = getDb();
-
-    db.exec("BEGIN TRANSACTION");
-    try {
-      const patient = db
-        .prepare("SELECT id, full_name FROM patients WHERE id = ?")
-        .get(data.patient_id) as { id: number; full_name: string } | undefined;
+    const outcome = await withTransaction(async (tx) => {
+      const patient = await tx.get<{ id: number; full_name: string }>(
+        "SELECT id, full_name FROM patients WHERE id = ?",
+        [data.patient_id]
+      );
       if (!patient) {
-        db.exec("ROLLBACK");
-        return NextResponse.json({ error: "Patient not found" }, { status: 404 });
+        return { error: "Patient not found", status: 404 as const };
       }
 
-      const activeAdm = db
-        .prepare("SELECT admission_code FROM admissions WHERE patient_id = ? AND status = 'Admitted'")
-        .get(data.patient_id) as { admission_code: string } | undefined;
+      const activeAdm = await tx.get<{ admission_code: string }>(
+        "SELECT admission_code FROM admissions WHERE patient_id = ? AND status = 'Admitted'",
+        [data.patient_id]
+      );
       if (activeAdm) {
-        db.exec("ROLLBACK");
-        return NextResponse.json(
-          { error: `${patient.full_name} is already admitted (${activeAdm.admission_code}). Transfer bed or discharge first.` },
-          { status: 409 }
-        );
+        return {
+          error: `${patient.full_name} is already admitted (${activeAdm.admission_code}). Transfer bed or discharge first.`,
+          status: 409 as const,
+        };
       }
 
-      const bed = db
-        .prepare("SELECT id, room_id, ward_id, bed_number, status FROM beds WHERE id = ?")
-        .get(data.bed_id) as
-        | { id: number; room_id: number; ward_id: number; bed_number: string; status: string }
-        | undefined;
+      const doctor = await tx.get<{ id: number; name: string; department_id: number }>(
+        "SELECT id, name, department_id FROM doctors WHERE id = ?",
+        [data.doctor_id]
+      );
+      if (!doctor) {
+        return { error: "Attending doctor not found", status: 404 as const };
+      }
+
+      const bed = await tx.get<{ id: number; room_id: number; ward_id: number; bed_number: string; status: string }>(
+        "SELECT id, room_id, ward_id, bed_number, status FROM beds WHERE id = ?",
+        [data.bed_id]
+      );
       if (!bed) {
-        db.exec("ROLLBACK");
-        return NextResponse.json({ error: "Selected bed not found" }, { status: 404 });
+        return { error: "Selected bed not found", status: 404 as const };
       }
       if (bed.status !== "Available") {
-        db.exec("ROLLBACK");
-        return NextResponse.json(
-          { error: `Bed ${bed.bed_number} is currently ${bed.status}. Select an available bed.` },
-          { status: 409 }
-        );
+        return {
+          error: `Bed ${bed.bed_number} is currently ${bed.status}. Select an available bed.`,
+          status: 409 as const,
+        };
       }
 
-      const code = nextCode("admissions", "admission_code", "ADM", 2001);
-      const res = db
-        .prepare(
-          `INSERT INTO admissions (
-            admission_code, patient_id, doctor_id, department_id, ward_id, room_id, bed_id,
-            admission_date, expected_discharge_date, admission_type, diagnosis, status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Admitted')`
-        )
-        .run(
+      const code = await nextCode("admissions", "admission_code", "ADM", 2001, tx);
+      const admId = await tx.insert(
+        `INSERT INTO admissions (
+          admission_code, patient_id, doctor_id, department_id, ward_id, room_id, bed_id,
+          admission_date, expected_discharge_date, admission_type, diagnosis, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Admitted')`,
+        [
           code,
           data.patient_id,
           data.doctor_id,
-          data.department_id,
+          doctor.department_id,
           bed.ward_id,
           bed.room_id,
           bed.id,
           data.admission_date,
           data.expected_discharge_date || null,
           data.admission_type,
-          data.diagnosis
-        );
-
-      const admId = Number(res.lastInsertRowid);
-      db.prepare(
-        "UPDATE beds SET status = 'Occupied', current_admission_id = ?, updated_at = datetime('now') WHERE id = ?"
-      ).run(admId, bed.id);
-
-      db.exec("COMMIT");
-
-      const created = db
-        .prepare(
-          `SELECT adm.*, p.full_name as patient_name, p.patient_code, d.name as doctor_name,
-                  dep.name as department_name, w.name as ward_name, r.room_number, b.bed_number
-           FROM admissions adm
-           JOIN patients p ON p.id = adm.patient_id
-           JOIN doctors d ON d.id = adm.doctor_id
-           JOIN departments dep ON dep.id = adm.department_id
-           JOIN wards w ON w.id = adm.ward_id
-           JOIN rooms r ON r.id = adm.room_id
-           JOIN beds b ON b.id = adm.bed_id
-           WHERE adm.id = ?`
-        )
-        .get(admId);
-
-      logActivity(
-        "admission",
-        code,
-        "ADMIT",
-        `Admitted ${patient.full_name} to bed ${bed.bed_number}`,
-        auth.user.name
+          data.diagnosis,
+        ]
       );
 
-      return NextResponse.json({ admission: created }, { status: 201 });
-    } catch (inner) {
-      db.exec("ROLLBACK");
-      throw inner;
+      await tx.run(
+        "UPDATE beds SET status = 'Occupied', current_admission_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        [admId, bed.id]
+      );
+
+      const created = await tx.get(
+        `SELECT adm.*, p.full_name as patient_name, p.patient_code, d.name as doctor_name,
+                dep.name as department_name, w.name as ward_name, r.room_number, b.bed_number
+         FROM admissions adm
+         JOIN patients p ON p.id = adm.patient_id
+         JOIN doctors d ON d.id = adm.doctor_id
+         JOIN departments dep ON dep.id = adm.department_id
+         JOIN wards w ON w.id = adm.ward_id
+         JOIN rooms r ON r.id = adm.room_id
+         JOIN beds b ON b.id = adm.bed_id
+         WHERE adm.id = ?`,
+        [admId]
+      );
+
+      return { admission: created, code, patientName: patient.full_name, bedNumber: bed.bed_number, status: 201 as const };
+    });
+
+    if ("error" in outcome) {
+      return NextResponse.json({ error: outcome.error }, { status: outcome.status });
     }
+
+    await logActivity(
+      "admission",
+      outcome.code,
+      "ADMIT",
+      `Admitted ${outcome.patientName} to bed ${outcome.bedNumber}`,
+      auth.user.name
+    );
+
+    return NextResponse.json({ admission: outcome.admission }, { status: 201 });
   } catch (err) {
     console.error("Admission POST error:", err);
     return NextResponse.json({ error: "Failed to admit patient" }, { status: 500 });

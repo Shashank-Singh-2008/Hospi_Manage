@@ -23,6 +23,7 @@ import type { SessionUser } from "@/types/hms";
 import { NAV_ITEMS } from "@/config/navigation";
 import { cn, formatDateLong, formatINR, getInitials, roleLabel } from "@/lib/utils";
 import { useToast } from "@/components/ui/ToastProvider";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 interface SearchResults {
   patients: { id: number; patient_code: string; full_name: string; phone: string }[];
@@ -135,10 +136,15 @@ export function AppShell({
     ) || NAV_ITEMS[0];
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    notify("Signed out successfully", "info");
-    router.push("/login");
-    router.refresh();
+    try {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) throw new Error("Logout failed");
+      notify("Signed out successfully", "info");
+      router.push("/login");
+      router.refresh();
+    } catch {
+      notify("Unable to sign out. Please try again.", "error");
+    }
   };
 
   const totalSearchHits = results
@@ -378,7 +384,7 @@ export function AppShell({
                             onClick={() => {
                               setSearchOpen(false);
                               setQuery("");
-                              router.push(`/appointments`);
+                              router.push(`/appointments?search=${encodeURIComponent(a.appointment_code)}`);
                             }}
                             className="w-full text-left px-2 py-1.5 rounded-[4px] hover:bg-[#F3F5F1] flex items-center justify-between gap-2 cursor-pointer"
                           >
@@ -404,7 +410,7 @@ export function AppShell({
                             onClick={() => {
                               setSearchOpen(false);
                               setQuery("");
-                              router.push(`/admissions`);
+                              router.push(`/admissions?search=${encodeURIComponent(adm.admission_code)}`);
                             }}
                             className="w-full text-left px-2 py-1.5 rounded-[4px] hover:bg-[#F3F5F1] flex items-center justify-between gap-2 cursor-pointer"
                           >
@@ -430,7 +436,7 @@ export function AppShell({
                             onClick={() => {
                               setSearchOpen(false);
                               setQuery("");
-                              router.push(`/billing`);
+                              router.push(`/billing?search=${encodeURIComponent(b.invoice_number)}`);
                             }}
                             className="w-full text-left px-2 py-1.5 rounded-[4px] hover:bg-[#F3F5F1] flex items-center justify-between gap-2 cursor-pointer"
                           >
@@ -455,6 +461,9 @@ export function AppShell({
             <Calendar className="w-3.5 h-3.5 text-[#707973]" />
             <span>{dateLabel || "—"}</span>
           </div>
+
+          {/* Dark Mode Toggle */}
+          <ThemeToggle />
 
           {/* Notification Bell */}
           <div ref={bellRef} className="relative">

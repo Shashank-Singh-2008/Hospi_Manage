@@ -17,40 +17,37 @@ export async function GET(
   }
 
   try {
-    const db = getDb();
-    const patient = db.prepare("SELECT * FROM patients WHERE id = ?").get(patientId);
+    const db = await getDb();
+    const patient = await db.get("SELECT * FROM patients WHERE id = ?", [patientId]);
     if (!patient) {
       return NextResponse.json({ error: "Patient not found" }, { status: 404 });
     }
 
-    const appointments = db
-      .prepare(
-        `SELECT a.*, d.name as doctor_name, dep.name as department_name
-         FROM appointments a
-         JOIN doctors d ON d.id = a.doctor_id
-         JOIN departments dep ON dep.id = a.department_id
-         WHERE a.patient_id = ?
-         ORDER BY a.appointment_date DESC, a.slot_time DESC`
-      )
-      .all(patientId);
+    const appointments = await db.all(
+      `SELECT a.*, d.name as doctor_name, dep.name as department_name
+       FROM appointments a
+       JOIN doctors d ON d.id = a.doctor_id
+       JOIN departments dep ON dep.id = a.department_id
+       WHERE a.patient_id = ?
+       ORDER BY a.appointment_date DESC, a.slot_time DESC`,
+      [patientId]
+    );
 
-    const admissions = db
-      .prepare(
-        `SELECT adm.*, d.name as doctor_name, w.name as ward_name, b.bed_number
-         FROM admissions adm
-         JOIN doctors d ON d.id = adm.doctor_id
-         JOIN wards w ON w.id = adm.ward_id
-         JOIN beds b ON b.id = adm.bed_id
-         WHERE adm.patient_id = ?
-         ORDER BY adm.admission_date DESC, adm.id DESC`
-      )
-      .all(patientId);
+    const admissions = await db.all(
+      `SELECT adm.*, d.name as doctor_name, w.name as ward_name, b.bed_number
+       FROM admissions adm
+       JOIN doctors d ON d.id = adm.doctor_id
+       JOIN wards w ON w.id = adm.ward_id
+       JOIN beds b ON b.id = adm.bed_id
+       WHERE adm.patient_id = ?
+       ORDER BY adm.admission_date DESC, adm.id DESC`,
+      [patientId]
+    );
 
-    const bills = db
-      .prepare(
-        `SELECT * FROM bills WHERE patient_id = ? ORDER BY bill_date DESC, id DESC`
-      )
-      .all(patientId);
+    const bills = await db.all(
+      "SELECT * FROM bills WHERE patient_id = ? ORDER BY bill_date DESC, id DESC",
+      [patientId]
+    );
 
     return NextResponse.json({ patient, appointments, admissions, bills });
   } catch (err) {
@@ -82,37 +79,54 @@ export async function PUT(
       );
     }
 
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT id, patient_code FROM patients WHERE id = ?")
-      .get(patientId) as { id: number; patient_code: string } | undefined;
+    const db = await getDb();
+    const existing = await db.get<{ id: number; patient_code: string }>(
+      "SELECT id, patient_code FROM patients WHERE id = ?",
+      [patientId]
+    );
     if (!existing) {
       return NextResponse.json({ error: "Patient not found" }, { status: 404 });
     }
 
     const data = parsed.data;
-    db.prepare(
+    const normalizedPhone = data.phone.replace(/\s|-/g, "");
+    const dup = await db.get<{ patient_code: string; full_name: string }>(
+      "SELECT patient_code, full_name FROM patients WHERE id != ? AND lower(full_name) = lower(?) AND replace(replace(phone,' ',''),'-','') = ?",
+      [patientId, data.full_name, normalizedPhone]
+    );
+
+    if (dup) {
+      return NextResponse.json(
+        {
+          error: `Another patient record already exists for ${dup.full_name} with this phone number (${dup.patient_code}).`,
+        },
+        { status: 409 }
+      );
+    }
+
+    await db.run(
       `UPDATE patients SET
         full_name = ?, dob = ?, gender = ?, blood_group = ?, phone = ?, email = ?,
         address = ?, emergency_contact_name = ?, emergency_contact_phone = ?,
-        notes = ?, updated_at = datetime('now')
-       WHERE id = ?`
-    ).run(
-      data.full_name,
-      data.dob,
-      data.gender,
-      data.blood_group,
-      data.phone,
-      data.email || null,
-      data.address,
-      data.emergency_contact_name,
-      data.emergency_contact_phone,
-      data.notes || null,
-      patientId
+        notes = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [
+        data.full_name,
+        data.dob,
+        data.gender,
+        data.blood_group,
+        data.phone,
+        data.email || null,
+        data.address,
+        data.emergency_contact_name,
+        data.emergency_contact_phone,
+        data.notes || null,
+        patientId,
+      ]
     );
 
-    const updated = db.prepare("SELECT * FROM patients WHERE id = ?").get(patientId);
-    logActivity(
+    const updated = await db.get("SELECT * FROM patients WHERE id = ?", [patientId]);
+    await logActivity(
       "patient",
       existing.patient_code,
       "UPDATE",
@@ -141,17 +155,19 @@ export async function DELETE(
   }
 
   try {
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT id, patient_code, full_name FROM patients WHERE id = ?")
-      .get(patientId) as { id: number; patient_code: string; full_name: string } | undefined;
+    const db = await getDb();
+    const existing = await db.get<{ id: number; patient_code: string; full_name: string }>(
+      "SELECT id, patient_code, full_name FROM patients WHERE id = ?",
+      [patientId]
+    );
     if (!existing) {
       return NextResponse.json({ error: "Patient not found" }, { status: 404 });
     }
 
-    const activeAdm = db
-      .prepare("SELECT id FROM admissions WHERE patient_id = ? AND status = 'Admitted'")
-      .get(patientId);
+    const activeAdm = await db.get(
+      "SELECT id FROM admissions WHERE patient_id = ? AND status = 'Admitted'",
+      [patientId]
+    );
     if (activeAdm) {
       return NextResponse.json(
         { error: "Cannot delete a currently admitted patient. Discharge the patient first." },
@@ -159,8 +175,8 @@ export async function DELETE(
       );
     }
 
-    db.prepare("DELETE FROM patients WHERE id = ?").run(patientId);
-    logActivity(
+    await db.run("DELETE FROM patients WHERE id = ?", [patientId]);
+    await logActivity(
       "patient",
       existing.patient_code,
       "DELETE",

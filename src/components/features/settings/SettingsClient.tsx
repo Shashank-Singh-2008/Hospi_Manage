@@ -138,9 +138,11 @@ export function SettingsClient({ currentUser }: { currentUser: SessionUser }) {
       notify(`Added ${dName} to doctor directory`);
       setDocOpen(false);
       setDName("");
+      setDDeptId("");
       setDSpec("");
       setDPhone("");
       setDEmail("");
+      setDFee("700");
       load();
     } finally {
       setSaving(false);
@@ -178,13 +180,19 @@ export function SettingsClient({ currentUser }: { currentUser: SessionUser }) {
 
       <div className="flex flex-wrap gap-1 border-b border-[#E1E4DE] pb-2">
         {(
-          [
-            ["hospital", "Hospital Profile"],
-            ["staff", "Staff Users"],
-            ["doctors", "Doctors"],
-            ["security", "Account Security"],
-            ["audit", "Audit Log"],
-          ] as const
+          isAdmin
+            ? ([
+                ["hospital", "Hospital Profile"],
+                ["staff", "Staff Users"],
+                ["doctors", "Doctors"],
+                ["security", "Account Security"],
+                ["audit", "Audit Log"],
+              ] as const)
+            : ([
+                ["hospital", "Hospital Profile"],
+                ["doctors", "Doctors"],
+                ["security", "Account Security"],
+              ] as const)
         ).map(([k, label]) => (
           <button
             key={k}

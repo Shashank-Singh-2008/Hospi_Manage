@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, logActivity, nextCode } from "@/db";
+import { logActivity, nextCode, withTransaction } from "@/db";
 import { requireSession } from "@/lib/auth";
 import { formatINR, todayISO } from "@/lib/utils";
 import { paymentSchema } from "@/lib/validation";
@@ -27,79 +27,86 @@ export async function POST(
       );
     }
 
-    const db = getDb();
-    db.exec("BEGIN TRANSACTION");
-    try {
-      const bill = db
-        .prepare("SELECT id, invoice_number, total_amount, amount_paid, balance_amount, status FROM bills WHERE id = ?")
-        .get(billId) as
-        | {
-            id: number;
-            invoice_number: string;
-            total_amount: number;
-            amount_paid: number;
-            balance_amount: number;
-            status: string;
-          }
-        | undefined;
+    const outcome = await withTransaction(async (tx) => {
+      const bill = await tx.get<{
+        id: number;
+        invoice_number: string;
+        total_amount: number;
+        amount_paid: number;
+        balance_amount: number;
+        status: string;
+      }>(
+        "SELECT id, invoice_number, total_amount, amount_paid, balance_amount, status FROM bills WHERE id = ?",
+        [billId]
+      );
 
-      if (!bill) {
-        db.exec("ROLLBACK");
-        return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
+      if (!bill) return { ok: false as const, error: "Invoice not found", httpStatus: 404 as const };
+      if (Number(bill.balance_amount) <= 0) {
+        return { ok: false as const, error: "This invoice is already fully paid", httpStatus: 409 as const };
       }
-      if (bill.balance_amount <= 0) {
-        db.exec("ROLLBACK");
-        return NextResponse.json({ error: "This invoice is already fully paid" }, { status: 409 });
-      }
-      if (parsed.data.amount > bill.balance_amount + 0.01) {
-        db.exec("ROLLBACK");
-        return NextResponse.json(
-          { error: `Payment exceeds remaining balance (${formatINR(bill.balance_amount)})` },
-          { status: 400 }
-        );
+      if (parsed.data.amount > Number(bill.balance_amount) + 0.01) {
+        return {
+          ok: false as const,
+          error: `Payment exceeds remaining balance (${formatINR(bill.balance_amount)})`,
+          httpStatus: 400 as const,
+        };
       }
 
-      const payCode = nextCode("payments", "payment_code", "PAY", 1001);
+      const payCode = await nextCode("payments", "payment_code", "PAY", 1001, tx);
       const payDate = parsed.data.payment_date || todayISO();
 
-      db.prepare(
+      await tx.insert(
         `INSERT INTO payments (
           payment_code, bill_id, amount, payment_method, payment_date, reference_number, notes, recorded_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        payCode,
-        billId,
-        parsed.data.amount,
-        parsed.data.payment_method,
-        payDate,
-        parsed.data.reference_number || null,
-        parsed.data.notes || null,
-        auth.user.name
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          payCode,
+          billId,
+          parsed.data.amount,
+          parsed.data.payment_method,
+          payDate,
+          parsed.data.reference_number || null,
+          parsed.data.notes || null,
+          auth.user.name,
+        ]
       );
 
-      const newPaid = Math.round((bill.amount_paid + parsed.data.amount) * 100) / 100;
-      const newBalance = Math.max(0, Math.round((bill.total_amount - newPaid) * 100) / 100);
+      const newPaid = Math.round((Number(bill.amount_paid) + parsed.data.amount) * 100) / 100;
+      const newBalance = Math.max(0, Math.round((Number(bill.total_amount) - newPaid) * 100) / 100);
       const newStatus = newBalance <= 0.01 ? "Paid" : "Partially Paid";
 
-      db.prepare(
-        `UPDATE bills SET amount_paid = ?, balance_amount = ?, status = ?, updated_at = datetime('now') WHERE id = ?`
-      ).run(newPaid, newBalance, newStatus, billId);
-
-      db.exec("COMMIT");
-
-      logActivity(
-        "payment",
-        bill.invoice_number,
-        "PAYMENT",
-        `Recorded ${formatINR(parsed.data.amount)} (${parsed.data.payment_method}) for ${bill.invoice_number}`,
-        auth.user.name
+      await tx.run(
+        "UPDATE bills SET amount_paid = ?, balance_amount = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        [newPaid, newBalance, newStatus, billId]
       );
 
-      return NextResponse.json({ ok: true, paymentCode: payCode, status: newStatus, balance: newBalance });
-    } catch (inner) {
-      db.exec("ROLLBACK");
-      throw inner;
+      return {
+        ok: true as const,
+        invoiceNumber: bill.invoice_number,
+        paymentCode: payCode,
+        status: newStatus,
+        balance: newBalance,
+      };
+    });
+
+    if (!outcome.ok) {
+      return NextResponse.json({ error: outcome.error }, { status: outcome.httpStatus });
     }
+
+    await logActivity(
+      "payment",
+      outcome.invoiceNumber,
+      "PAYMENT",
+      `Recorded ${formatINR(parsed.data.amount)} (${parsed.data.payment_method}) for ${outcome.invoiceNumber}`,
+      auth.user.name
+    );
+
+    return NextResponse.json({
+      ok: true,
+      paymentCode: outcome.paymentCode,
+      status: outcome.status,
+      balance: outcome.balance,
+    });
   } catch (err) {
     console.error("Payment POST error:", err);
     return NextResponse.json({ error: "Failed to record payment" }, { status: 500 });

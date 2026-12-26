@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, logActivity, nextCode } from "@/db";
-import { hashPassword } from "@/lib/auth";
-import { requireSession } from "@/lib/auth";
+import { getDb, logActivity, nextCode, withTransaction } from "@/db";
+import { hashPassword, requireSession } from "@/lib/auth";
 import { doctorSchema, staffUserSchema } from "@/lib/validation";
 
 export async function GET() {
@@ -9,32 +8,29 @@ export async function GET() {
   if (!auth.user) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   try {
-    const db = getDb();
-    const settingsRows = db.prepare("SELECT key, value FROM hospital_settings").all() as {
-      key: string;
-      value: string;
-    }[];
+    const db = await getDb();
+    const settingsRows = await db.all<{ key: string; value: string }>(
+      "SELECT key, value FROM hospital_settings"
+    );
     const settings: Record<string, string> = {};
     for (const r of settingsRows) settings[r.key] = r.value;
 
     const isAdmin = auth.user.role === "admin";
     const users = isAdmin
-      ? db
-          .prepare("SELECT id, email, name, role, department, phone, active, created_at FROM users ORDER BY id ASC")
-          .all()
+      ? await db.all(
+          "SELECT id, email, name, role, department, phone, active, created_at FROM users ORDER BY id ASC"
+        )
       : [];
 
-    const doctors = db
-      .prepare(
-        `SELECT d.*, dep.name as department_name
-         FROM doctors d JOIN departments dep ON dep.id = d.department_id
-         ORDER BY d.name ASC`
-      )
-      .all();
+    const doctors = await db.all(
+      `SELECT d.*, dep.name as department_name
+       FROM doctors d JOIN departments dep ON dep.id = d.department_id
+       ORDER BY d.name ASC`
+    );
 
-    const departments = db.prepare("SELECT * FROM departments ORDER BY name ASC").all();
+    const departments = await db.all("SELECT * FROM departments ORDER BY name ASC");
     const activity = isAdmin
-      ? db.prepare("SELECT * FROM activity_logs ORDER BY id DESC LIMIT 20").all()
+      ? await db.all("SELECT * FROM activity_logs ORDER BY id DESC LIMIT 20")
       : [];
 
     return NextResponse.json({ settings, users, doctors, departments, activity });
@@ -60,26 +56,29 @@ export async function PUT(req: NextRequest) {
       "default_tax_rate",
       "shift_handover_note",
     ];
-    const db = getDb();
-    const upsert = db.prepare(
-      `INSERT INTO hospital_settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
-    );
-
-    db.exec("BEGIN TRANSACTION");
-    try {
-      for (const k of allowedKeys) {
-        if (typeof body[k] === "string") {
-          upsert.run(k, body[k].trim());
-        }
+    if (typeof body.default_tax_rate === "string") {
+      const rate = Number(body.default_tax_rate);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 50) {
+        return NextResponse.json(
+          { error: "Default tax rate must be a number between 0 and 50" },
+          { status: 400 }
+        );
       }
-      db.exec("COMMIT");
-    } catch (e) {
-      db.exec("ROLLBACK");
-      throw e;
     }
 
-    logActivity("settings", "hospital", "UPDATE", "Updated hospital configuration", auth.user.name);
+    await withTransaction(async (tx) => {
+      for (const k of allowedKeys) {
+        if (typeof body[k] === "string") {
+          await tx.run(
+            `INSERT INTO hospital_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP`,
+            [k, body[k].trim()]
+          );
+        }
+      }
+    });
+
+    await logActivity("settings", "hospital", "UPDATE", "Updated hospital configuration", auth.user.name);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Settings PUT error:", err);
@@ -93,30 +92,31 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const db = getDb();
+    const db = await getDb();
 
     if (body?.entity === "user") {
       const parsed = staffUserSchema.safeParse(body);
       if (!parsed.success) {
         return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid staff data" }, { status: 400 });
       }
-      const existing = db
-        .prepare("SELECT id FROM users WHERE lower(email) = lower(?)")
-        .get(parsed.data.email);
+      const existing = await db.get("SELECT id FROM users WHERE lower(email) = lower(?)", [
+        parsed.data.email,
+      ]);
       if (existing) {
         return NextResponse.json({ error: "A user with this email already exists" }, { status: 409 });
       }
-      db.prepare(
-        "INSERT INTO users (email, name, role, department, phone, password_hash, active) VALUES (?, ?, ?, ?, ?, ?, 1)"
-      ).run(
-        parsed.data.email,
-        parsed.data.name,
-        parsed.data.role,
-        parsed.data.department || null,
-        parsed.data.phone || null,
-        hashPassword(parsed.data.password)
+      await db.insert(
+        "INSERT INTO users (email, name, role, department, phone, password_hash, active) VALUES (?, ?, ?, ?, ?, ?, 1)",
+        [
+          parsed.data.email,
+          parsed.data.name,
+          parsed.data.role,
+          parsed.data.department || null,
+          parsed.data.phone || null,
+          hashPassword(parsed.data.password),
+        ]
       );
-      logActivity("user", parsed.data.email, "CREATE", `Added staff user ${parsed.data.name} (${parsed.data.role})`, auth.user.name);
+      await logActivity("user", parsed.data.email, "CREATE", `Added staff user ${parsed.data.name} (${parsed.data.role})`, auth.user.name);
       return NextResponse.json({ ok: true }, { status: 201 });
     }
 
@@ -125,22 +125,35 @@ export async function POST(req: NextRequest) {
       if (!parsed.success) {
         return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid doctor data" }, { status: 400 });
       }
-      const code = nextCode("doctors", "code", "DR", 101);
-      db.prepare(
-        `INSERT INTO doctors (code, name, department_id, specialization, phone, email, consultation_fee, available_days, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        code,
-        parsed.data.name,
+      const dept = await db.get("SELECT id FROM departments WHERE id = ?", [
         parsed.data.department_id,
-        parsed.data.specialization,
-        parsed.data.phone,
+      ]);
+      if (!dept) {
+        return NextResponse.json({ error: "Selected department not found" }, { status: 404 });
+      }
+      const existingDoc = await db.get("SELECT id FROM doctors WHERE lower(email) = lower(?)", [
         parsed.data.email,
-        parsed.data.consultation_fee,
-        parsed.data.available_days,
-        parsed.data.status || "Active"
+      ]);
+      if (existingDoc) {
+        return NextResponse.json({ error: "A doctor with this email already exists" }, { status: 409 });
+      }
+      const code = await nextCode("doctors", "code", "DR", 101, db);
+      await db.insert(
+        `INSERT INTO doctors (code, name, department_id, specialization, phone, email, consultation_fee, available_days, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          code,
+          parsed.data.name,
+          parsed.data.department_id,
+          parsed.data.specialization,
+          parsed.data.phone,
+          parsed.data.email,
+          parsed.data.consultation_fee,
+          parsed.data.available_days,
+          parsed.data.status || "Active",
+        ]
       );
-      logActivity("doctor", code, "CREATE", `Added doctor ${parsed.data.name} (${code})`, auth.user.name);
+      await logActivity("doctor", code, "CREATE", `Added doctor ${parsed.data.name} (${code})`, auth.user.name);
       return NextResponse.json({ ok: true }, { status: 201 });
     }
 

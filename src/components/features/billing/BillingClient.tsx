@@ -46,7 +46,7 @@ export function BillingClient() {
   const [admissions, setAdmissions] = useState<Admission[]>([]);
   const [hospitalInfo, setHospitalInfo] = useState<Record<string, string>>({});
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(sp.get("search") || "");
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -102,6 +102,15 @@ export function BillingClient() {
   }, [fetchBills]);
 
   useEffect(() => {
+    const q = sp.get("search");
+    if (q !== null) setSearch(q);
+    if (sp.get("new") === "1") {
+      setFormError("");
+      setCreateOpen(true);
+    }
+  }, [sp]);
+
+  useEffect(() => {
     Promise.all([
       fetch("/api/patients?pageSize=100&sortBy=full_name&sortDir=asc"),
       fetch("/api/admissions"),
@@ -155,6 +164,10 @@ export function BillingClient() {
     setFormError("");
     if (!patientId) return setFormError("Select a patient.");
     if (totals.sub <= 0) return setFormError("Enter at least one charge greater than ₹0.");
+    const initPayVal = Number(initPay) || 0;
+    if (initPayVal < 0 || initPayVal > totals.total) {
+      return setFormError(`Initial payment must be between ₹0 and ${formatINR(totals.total)}.`);
+    }
 
     setSaving(true);
     try {
@@ -234,6 +247,10 @@ export function BillingClient() {
       notify("Enter a valid payment amount", "error");
       return;
     }
+    if (amt > payTarget.balance_amount + 0.01) {
+      notify(`Amount exceeds remaining balance (${formatINR(payTarget.balance_amount)})`, "error");
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch(`/api/bills/${payTarget.id}/payments`, {
@@ -282,7 +299,9 @@ export function BillingClient() {
           <div className="font-data text-[22px] font-semibold text-[#181D1A] mt-0.5">
             {formatINR(summary.total_billed)}
           </div>
-          <div className="text-[11px] text-[#707973] mt-0.5">{bills.length} invoices shown</div>
+          <div className="text-[11px] text-[#707973] mt-0.5">
+            All-time total ({bills.length} shown)
+          </div>
         </Card>
         <Card className="px-4 py-3">
           <div className="text-[11.5px] font-medium text-[#667069]">Total Collected</div>
@@ -626,6 +645,7 @@ export function BillingClient() {
         title={`Invoice ${invoice?.invoice_number || ""}`}
         subtitle="Preview, print, or download as PDF"
         maxWidth="max-w-2xl"
+        printable
         footer={
           invoice && (
             <>

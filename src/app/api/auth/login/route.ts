@@ -11,7 +11,7 @@ import {
 import { loginSchema } from "@/lib/validation";
 import type { UserRole } from "@/types/hms";
 
-const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 10;
 
 export async function POST(req: NextRequest) {
@@ -37,23 +37,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = getDb();
-    const user = db
-      .prepare(
-        "SELECT id, email, name, role, department, phone, password_hash, active FROM users WHERE lower(email) = lower(?)"
-      )
-      .get(email) as
-      | {
-          id: number;
-          email: string;
-          name: string;
-          role: UserRole;
-          department: string | null;
-          phone: string | null;
-          password_hash: string;
-          active: number;
-        }
-      | undefined;
+    const db = await getDb();
+    const user = await db.get<{
+      id: number;
+      email: string;
+      name: string;
+      role: UserRole;
+      department: string | null;
+      phone: string | null;
+      password_hash: string;
+      active: number;
+    }>(
+      "SELECT id, email, name, role, department, phone, password_hash, active FROM users WHERE lower(email) = lower(?)",
+      [email]
+    );
 
     if (!user || !user.active || !verifyPassword(password, user.password_hash)) {
       return NextResponse.json(
@@ -65,7 +62,7 @@ export async function POST(req: NextRequest) {
     resetRateLimit(rateKey);
 
     const sessionUser = {
-      id: user.id,
+      id: Number(user.id),
       email: user.email,
       name: user.name,
       role: user.role,
@@ -74,7 +71,7 @@ export async function POST(req: NextRequest) {
     };
 
     const { token, maxAge } = createSessionToken(sessionUser, remember);
-    logActivity("auth", String(user.id), "LOGIN", `${user.name} signed in (${user.role})`, user.name);
+    await logActivity("auth", String(user.id), "LOGIN", `${user.name} signed in (${user.role})`, user.name);
 
     const res = NextResponse.json({ user: sessionUser });
     const isHttps =

@@ -50,6 +50,7 @@ export function AdmissionsClient() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [wardFilter, setWardFilter] = useState("");
+  const [search, setSearch] = useState(sp.get("search") || "");
 
   // Admit modal
   const [admitOpen, setAdmitOpen] = useState(sp.get("new") === "1");
@@ -106,6 +107,18 @@ export function AdmissionsClient() {
     loadAll();
   }, [loadAll]);
 
+  useEffect(() => {
+    const q = sp.get("search");
+    if (q !== null) {
+      setSearch(q);
+      setTab("active");
+    }
+    if (sp.get("new") === "1") {
+      setFormError("");
+      setAdmitOpen(true);
+    }
+  }, [sp]);
+
   const availableBeds = useMemo(
     () =>
       beds.filter(
@@ -116,14 +129,28 @@ export function AdmissionsClient() {
 
   const allAvailableBeds = useMemo(() => beds.filter((b) => b.status === "Available"), [beds]);
 
-  const activeAdmissions = useMemo(
-    () => admissions.filter((a) => a.status === "Admitted"),
-    [admissions]
-  );
-  const dischargedAdmissions = useMemo(
-    () => admissions.filter((a) => a.status === "Discharged"),
-    [admissions]
-  );
+  const activeAdmissions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return admissions.filter(
+      (a) =>
+        a.status === "Admitted" &&
+        (!q ||
+          a.admission_code.toLowerCase().includes(q) ||
+          (a.patient_name || "").toLowerCase().includes(q) ||
+          (a.bed_number || "").toLowerCase().includes(q))
+    );
+  }, [admissions, search]);
+  const dischargedAdmissions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return admissions.filter(
+      (a) =>
+        a.status === "Discharged" &&
+        (!q ||
+          a.admission_code.toLowerCase().includes(q) ||
+          (a.patient_name || "").toLowerCase().includes(q) ||
+          (a.bed_number || "").toLowerCase().includes(q))
+    );
+  }, [admissions, search]);
 
   const visibleBeds = useMemo(
     () => (wardFilter ? beds.filter((b) => String(b.ward_id) === wardFilter) : beds),
@@ -272,7 +299,16 @@ export function AdmissionsClient() {
         title="Admissions & Bed Allocation"
         description="Real-time inpatient ward occupancy, transfers, and discharge workflow."
         actions={
-          <Button variant="primary" size="sm" onClick={() => setAdmitOpen(true)}>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setAdmWardId("");
+              setBedId("");
+              setFormError("");
+              setAdmitOpen(true);
+            }}
+          >
             <Plus className="w-3.5 h-3.5" />
             Admit Patient
           </Button>
@@ -675,7 +711,7 @@ export function AdmissionsClient() {
             </Select>
           </Field>
 
-          <Field label="Department" required>
+          <Field label="Department" hint="Optional — defaults to doctor's department">
             <Select value={deptId} onChange={(e) => setDeptId(e.target.value)}>
               <option value="">Auto from doctor</option>
               {departments.map((d) => (

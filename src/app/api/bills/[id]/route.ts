@@ -16,28 +16,28 @@ export async function GET(
   }
 
   try {
-    const db = getDb();
-    const bill = db
-      .prepare(
-        `SELECT b.*,
-          p.full_name as patient_name, p.patient_code, p.phone as patient_phone,
-          p.address as patient_address, p.email as patient_email,
-          adm.admission_code
-         FROM bills b
-         JOIN patients p ON p.id = b.patient_id
-         LEFT JOIN admissions adm ON adm.id = b.admission_id
-         WHERE b.id = ?`
-      )
-      .get(billId);
+    const db = await getDb();
+    const bill = await db.get(
+      `SELECT b.*,
+        p.full_name as patient_name, p.patient_code, p.phone as patient_phone,
+        p.address as patient_address, p.email as patient_email,
+        adm.admission_code
+       FROM bills b
+       JOIN patients p ON p.id = b.patient_id
+       LEFT JOIN admissions adm ON adm.id = b.admission_id
+       WHERE b.id = ?`,
+      [billId]
+    );
 
     if (!bill) {
       return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
     }
 
-    const items = db.prepare("SELECT * FROM bill_items WHERE bill_id = ? ORDER BY id ASC").all(billId);
-    const payments = db
-      .prepare("SELECT * FROM payments WHERE bill_id = ? ORDER BY payment_date DESC, id DESC")
-      .all(billId);
+    const items = await db.all("SELECT * FROM bill_items WHERE bill_id = ? ORDER BY id ASC", [billId]);
+    const payments = await db.all(
+      "SELECT * FROM payments WHERE bill_id = ? ORDER BY payment_date DESC, id DESC",
+      [billId]
+    );
 
     return NextResponse.json({ bill: { ...(bill as object), items, payments } });
   } catch (err) {
@@ -55,19 +55,24 @@ export async function DELETE(
 
   const { id } = await context.params;
   const billId = Number(id);
-  const db = getDb();
-  const bill = db
-    .prepare("SELECT id, invoice_number, amount_paid FROM bills WHERE id = ?")
-    .get(billId) as { id: number; invoice_number: string; amount_paid: number } | undefined;
+  if (!Number.isInteger(billId) || billId <= 0) {
+    return NextResponse.json({ error: "Invalid invoice ID" }, { status: 400 });
+  }
+
+  const db = await getDb();
+  const bill = await db.get<{ id: number; invoice_number: string; amount_paid: number }>(
+    "SELECT id, invoice_number, amount_paid FROM bills WHERE id = ?",
+    [billId]
+  );
 
   if (!bill) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
-  if (bill.amount_paid > 0) {
+  if (Number(bill.amount_paid) > 0) {
     return NextResponse.json(
       { error: "Cannot delete an invoice that has recorded payments." },
       { status: 409 }
     );
   }
-  db.prepare("DELETE FROM bills WHERE id = ?").run(billId);
-  logActivity("bill", bill.invoice_number, "DELETE", `Deleted unpaid invoice ${bill.invoice_number}`, auth.user.name);
+  await db.run("DELETE FROM bills WHERE id = ?", [billId]);
+  await logActivity("bill", bill.invoice_number, "DELETE", `Deleted unpaid invoice ${bill.invoice_number}`, auth.user.name);
   return NextResponse.json({ ok: true });
 }

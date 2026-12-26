@@ -191,7 +191,11 @@ export function DashboardClient() {
             }
           />
           <div className="p-4 h-[265px] w-full">
-            {data && data.revenueSeries.length > 0 ? (
+            {loading && !data ? (
+              <div className="h-full flex items-center justify-center text-[12.5px] text-[#707973]">
+                Loading revenue overview...
+              </div>
+            ) : data && data.revenueSeries.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.revenueSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E8EBE6" vertical={false} />

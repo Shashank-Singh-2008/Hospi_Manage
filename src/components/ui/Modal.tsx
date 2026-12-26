@@ -10,6 +10,7 @@ export function Modal({
   title,
   subtitle,
   maxWidth = "max-w-xl",
+  printable = false,
   children,
   footer,
 }: {
@@ -18,6 +19,7 @@ export function Modal({
   title: string;
   subtitle?: string;
   maxWidth?: string;
+  printable?: boolean;
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
@@ -38,7 +40,10 @@ export function Modal({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#121916]/45"
+      className={cn(
+        "fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#121916]/45",
+        printable ? "print-modal-root" : "no-print"
+      )}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -49,10 +54,16 @@ export function Modal({
       <div
         className={cn(
           "bg-white border border-[#D4D8D1] rounded-[8px] shadow-xl w-full max-h-[90vh] flex flex-col",
+          printable && "print-modal-card",
           maxWidth
         )}
       >
-        <div className="flex items-start justify-between gap-4 px-5 py-3.5 border-b border-[#E7EAE4]">
+        <div
+          className={cn(
+            "flex items-start justify-between gap-4 px-5 py-3.5 border-b border-[#E7EAE4]",
+            printable && "no-print"
+          )}
+        >
           <div className="min-w-0">
             <h3 id="modal-title" className="text-[15px] font-semibold text-[#181D1A]">
               {title}
@@ -70,9 +81,21 @@ export function Modal({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="px-5 py-4 overflow-y-auto flex-1">{children}</div>
+        <div
+          className={cn(
+            "px-5 py-4 overflow-y-auto flex-1",
+            printable && "print-modal-body"
+          )}
+        >
+          {children}
+        </div>
         {footer && (
-          <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-[#E7EAE4] bg-[#F7F8F6] rounded-b-[8px]">
+          <div
+            className={cn(
+              "flex items-center justify-end gap-2 px-5 py-3 border-t border-[#E7EAE4] bg-[#F7F8F6] rounded-b-[8px]",
+              printable && "no-print"
+            )}
+          >
             {footer}
           </div>
         )}

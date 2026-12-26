@@ -8,22 +8,20 @@ export async function GET(req: NextRequest) {
   if (!auth.user) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   try {
-    const db = getDb();
+    const db = await getDb();
     const sp = req.nextUrl.searchParams;
 
-    // Special mode: check occupied slots for a doctor & date
     if (sp.get("checkSlots") === "1") {
       const doctorId = Number(sp.get("doctor_id"));
       const date = sp.get("date") || "";
       if (!doctorId || !date) {
         return NextResponse.json({ bookedSlots: [] });
       }
-      const rows = db
-        .prepare(
-          `SELECT slot_time FROM appointments
-           WHERE doctor_id = ? AND appointment_date = ? AND status NOT IN ('Cancelled', 'No-show')`
-        )
-        .all(doctorId, date) as { slot_time: string }[];
+      const rows = await db.all<{ slot_time: string }>(
+        `SELECT slot_time FROM appointments
+         WHERE doctor_id = ? AND appointment_date = ? AND status NOT IN ('Cancelled', 'No-show')`,
+        [doctorId, date]
+      );
       return NextResponse.json({ bookedSlots: rows.map((r) => r.slot_time) });
     }
 
@@ -60,25 +58,24 @@ export async function GET(req: NextRequest) {
       conditions.push("a.appointment_date = ?");
       params.push(date);
     } else if (month && /^\d{4}-\d{2}$/.test(month)) {
-      conditions.push("a.appointment_date LIKE ?");
-      params.push(`${month}%`);
+      conditions.push("a.appointment_date >= ? AND a.appointment_date <= ?");
+      params.push(`${month}-01`, `${month}-31`);
     }
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-    const appointments = db
-      .prepare(
-        `SELECT a.*,
-          p.full_name as patient_name, p.patient_code, p.phone as patient_phone,
-          d.name as doctor_name, d.specialization as doctor_specialization,
-          dep.name as department_name
-         FROM appointments a
-         JOIN patients p ON p.id = a.patient_id
-         JOIN doctors d ON d.id = a.doctor_id
-         JOIN departments dep ON dep.id = a.department_id
-         ${where}
-         ORDER BY a.appointment_date DESC, a.slot_time ASC`
-      )
-      .all(...params);
+    const appointments = await db.all(
+      `SELECT a.*,
+        p.full_name as patient_name, p.patient_code, p.phone as patient_phone,
+        d.name as doctor_name, d.specialization as doctor_specialization,
+        dep.name as department_name
+       FROM appointments a
+       JOIN patients p ON p.id = a.patient_id
+       JOIN doctors d ON d.id = a.doctor_id
+       JOIN departments dep ON dep.id = a.department_id
+       ${where}
+       ORDER BY a.appointment_date DESC, a.slot_time ASC`,
+      params
+    );
 
     return NextResponse.json({ appointments });
   } catch (err) {
@@ -102,40 +99,35 @@ export async function POST(req: NextRequest) {
     }
 
     const data = parsed.data;
-    const db = getDb();
+    const db = await getDb();
 
-    // Validate patient & doctor exist and belong to department
-    const patient = db
-      .prepare("SELECT id, full_name FROM patients WHERE id = ?")
-      .get(data.patient_id) as { id: number; full_name: string } | undefined;
+    const patient = await db.get<{ id: number; full_name: string }>(
+      "SELECT id, full_name FROM patients WHERE id = ?",
+      [data.patient_id]
+    );
     if (!patient) {
       return NextResponse.json({ error: "Selected patient not found" }, { status: 404 });
     }
-    const doctor = db
-      .prepare("SELECT id, name, department_id, status FROM doctors WHERE id = ?")
-      .get(data.doctor_id) as
-      | { id: number; name: string; department_id: number; status: string }
-      | undefined;
+    const doctor = await db.get<{ id: number; name: string; department_id: number; status: string }>(
+      "SELECT id, name, department_id, status FROM doctors WHERE id = ?",
+      [data.doctor_id]
+    );
     if (!doctor) {
       return NextResponse.json({ error: "Selected doctor not found" }, { status: 404 });
     }
-    if (doctor.status === "On Leave") {
+    if (doctor.status !== "Active") {
       return NextResponse.json(
-        { error: `${doctor.name} is currently on leave. Please select another doctor.` },
+        { error: `${doctor.name} is currently ${doctor.status.toLowerCase()}. Please select an active doctor.` },
         { status: 409 }
       );
     }
 
-    // Prevent double-booking on doctor + date + slot
-    const conflict = db
-      .prepare(
-        `SELECT appointment_code FROM appointments
-         WHERE doctor_id = ? AND appointment_date = ? AND slot_time = ?
-           AND status NOT IN ('Cancelled', 'No-show')`
-      )
-      .get(data.doctor_id, data.appointment_date, data.slot_time) as
-      | { appointment_code: string }
-      | undefined;
+    const conflict = await db.get<{ appointment_code: string }>(
+      `SELECT appointment_code FROM appointments
+       WHERE doctor_id = ? AND appointment_date = ? AND slot_time = ?
+         AND status NOT IN ('Cancelled', 'No-show')`,
+      [data.doctor_id, data.appointment_date, data.slot_time]
+    );
     if (conflict) {
       return NextResponse.json(
         {
@@ -145,16 +137,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Prevent same patient having conflicting appointment at exact same date + slot
-    const patConflict = db
-      .prepare(
-        `SELECT appointment_code FROM appointments
-         WHERE patient_id = ? AND appointment_date = ? AND slot_time = ?
-           AND status NOT IN ('Cancelled', 'No-show')`
-      )
-      .get(data.patient_id, data.appointment_date, data.slot_time) as
-      | { appointment_code: string }
-      | undefined;
+    const patConflict = await db.get<{ appointment_code: string }>(
+      `SELECT appointment_code FROM appointments
+       WHERE patient_id = ? AND appointment_date = ? AND slot_time = ?
+         AND status NOT IN ('Cancelled', 'No-show')`,
+      [data.patient_id, data.appointment_date, data.slot_time]
+    );
     if (patConflict) {
       return NextResponse.json(
         {
@@ -164,15 +152,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const code = nextCode("appointments", "appointment_code", "APT", 1001);
-    const res = db
-      .prepare(
-        `INSERT INTO appointments (
-          appointment_code, patient_id, doctor_id, department_id, appointment_date, slot_time,
-          appointment_type, reason, status, notes
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    const code = await nextCode("appointments", "appointment_code", "APT", 1001, db);
+    const newId = await db.insert(
+      `INSERT INTO appointments (
+        appointment_code, patient_id, doctor_id, department_id, appointment_date, slot_time,
+        appointment_type, reason, status, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         code,
         data.patient_id,
         data.doctor_id,
@@ -182,21 +168,21 @@ export async function POST(req: NextRequest) {
         data.appointment_type,
         data.reason,
         data.status || "Scheduled",
-        data.notes || null
-      );
+        data.notes || null,
+      ]
+    );
 
-    const created = db
-      .prepare(
-        `SELECT a.*, p.full_name as patient_name, p.patient_code, d.name as doctor_name, dep.name as department_name
-         FROM appointments a
-         JOIN patients p ON p.id = a.patient_id
-         JOIN doctors d ON d.id = a.doctor_id
-         JOIN departments dep ON dep.id = a.department_id
-         WHERE a.id = ?`
-      )
-      .get(res.lastInsertRowid);
+    const created = await db.get(
+      `SELECT a.*, p.full_name as patient_name, p.patient_code, d.name as doctor_name, dep.name as department_name
+       FROM appointments a
+       JOIN patients p ON p.id = a.patient_id
+       JOIN doctors d ON d.id = a.doctor_id
+       JOIN departments dep ON dep.id = a.department_id
+       WHERE a.id = ?`,
+      [newId]
+    );
 
-    logActivity(
+    await logActivity(
       "appointment",
       code,
       "CREATE",

@@ -38,7 +38,7 @@ const REPORT_TABS = [
 
 type ReportKey = (typeof REPORT_TABS)[number]["key"];
 
-const PIE_COLORS = ["#2D6A4F", "#4A7C6A", "#C48C2E", "#9E3530", "#3A658A", "#7B8780"];
+const PIE_COLORS = ["#3B8A67", "#5A9E84", "#D49B38", "#C24E48", "#4A7FA8", "#8B9890"];
 
 function sliceColor(name: string, index: number): string {
   switch (name) {
@@ -79,6 +79,7 @@ export function ReportsClient() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [report, setReport] = useState<ReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     fetch("/api/meta")
@@ -91,12 +92,16 @@ export function ReportsClient() {
 
   const fetchReport = useCallback(async () => {
     setLoading(true);
+    setError("");
     try {
       const params = new URLSearchParams({ type: reportType, from, to });
       if (deptId) params.set("department_id", deptId);
       if (doctorId) params.set("doctor_id", doctorId);
       const res = await fetch(`/api/reports?${params.toString()}`, { cache: "no-store" });
-      if (res.ok) setReport(await res.json());
+      if (!res.ok) throw new Error("Failed to load report");
+      setReport(await res.json());
+    } catch {
+      setError("Could not load report data. Please retry.");
     } finally {
       setLoading(false);
     }
@@ -143,6 +148,11 @@ export function ReportsClient() {
       />
 
       {/* Tabs */}
+      {error && (
+        <div className="px-4 py-2.5 rounded-[6px] border border-[#E8C5C2] bg-[#F8E8E7] text-[#8A2C27] text-[12.5px]">
+          {error}
+        </div>
+      )}
       <div className="no-print flex flex-wrap gap-1 border-b border-[#E1E4DE] pb-2">
         {REPORT_TABS.map((t) => (
           <button
