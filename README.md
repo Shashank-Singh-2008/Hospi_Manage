@@ -72,4 +72,4 @@ To test against PostgreSQL locally, copy `.env.example` to `.env.local` and set 
 │   └── types/             # Shared TypeScript interfaces
 ```
 
-See [docs/architecture.md](docs/architecture.md) for the entity-relationship diagram and RBAC matrix.
+See [docs/architecture.md](docs/architecture.md) for the entity-relationship diagram and RBAC matrix, and [docs/deployment.md](docs/deployment.md) for the Vercel + PostgreSQL checklist.
