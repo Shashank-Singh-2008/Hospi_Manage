@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { getDb, isPostgres } from "@/db";
 
+/**
+ * Lightweight uptime & database connectivity check for Vercel and monitors.
+ * Returns HTTP 200 `{ status: "ok", database: "postgres" | "sqlite" }` when healthy,
+ * or HTTP 503 if the database cannot be reached. Never exposes secrets or PHI.
+ */
 export async function GET() {
   try {
     const db = await getDb();
