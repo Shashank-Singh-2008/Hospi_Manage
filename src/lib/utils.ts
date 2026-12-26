@@ -5,6 +5,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/** Formats a numeric value as Indian Rupees (INR) using en-IN grouping. */
 export function formatINR(amount: number | null | undefined, showDecimals = false): string {
   const num = Number(amount ?? 0);
   if (!Number.isFinite(num)) return "₹0";
@@ -20,6 +21,7 @@ export function formatNumber(n: number | null | undefined): string {
   return new Intl.NumberFormat("en-IN").format(Number(n ?? 0));
 }
 
+/** Returns the current local date as a timezone-safe YYYY-MM-DD string. */
 export function todayISO(): string {
   const d = new Date();
   const year = d.getFullYear();
@@ -28,6 +30,7 @@ export function todayISO(): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Adds (or subtracts) calendar days to a YYYY-MM-DD date string. */
 export function addDaysISO(baseDate: string, days: number): string {
   const d = new Date(`${baseDate}T00:00:00`);
   d.setDate(d.getDate() + days);
