@@ -17,6 +17,10 @@ export interface NavItem {
   section: "operations" | "system";
 }
 
+/**
+ * Primary sidebar navigation registry grouped by section.
+ * Used by AppShell to render links and breadcrumb labels consistently.
+ */
 export const NAV_ITEMS: NavItem[] = [
   { label: "Overview", href: "/", icon: LayoutDashboard, breadcrumb: "Admin Dashboard", section: "operations" },
   { label: "Patients", href: "/patients", icon: Users, breadcrumb: "Patient Registry", section: "operations" },
