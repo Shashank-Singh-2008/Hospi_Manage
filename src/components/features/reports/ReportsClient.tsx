@@ -179,6 +179,7 @@ export function ReportsClient() {
             </label>
             <Input
               id="rep-from"
+              name="from_date"
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
@@ -191,6 +192,7 @@ export function ReportsClient() {
             </label>
             <Input
               id="rep-to"
+              name="to_date"
               type="date"
               value={to}
               onChange={(e) => setTo(e.target.value)}
@@ -205,6 +207,7 @@ export function ReportsClient() {
                 </label>
                 <Select
                   id="rep-dept"
+                  name="department_id"
                   value={deptId}
                   onChange={(e) => {
                     setDeptId(e.target.value);
@@ -226,6 +229,7 @@ export function ReportsClient() {
                 </label>
                 <Select
                   id="rep-doc"
+                  name="doctor_id"
                   value={doctorId}
                   onChange={(e) => setDoctorId(e.target.value)}
                   className="h-8 w-auto min-w-[180px] text-[12.5px]"
