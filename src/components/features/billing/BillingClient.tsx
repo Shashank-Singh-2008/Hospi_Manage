@@ -329,6 +329,8 @@ export function BillingClient() {
           <div className="relative flex-1 min-w-[200px] max-w-sm">
             <Search className="w-3.5 h-3.5 text-[#7D8680] absolute left-2.5 top-1/2 -translate-y-1/2" />
             <Input
+              id="billing-search"
+              name="billing_search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search invoice #, patient name or ID..."
@@ -336,8 +338,11 @@ export function BillingClient() {
             />
           </div>
           <Select
+            id="billing-status-filter"
+            name="payment_status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter invoices by status"
             className="w-40 h-8 text-[12.5px]"
           >
             <option value="">All Statuses</option>
