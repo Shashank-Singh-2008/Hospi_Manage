@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Plus, Save, KeyRound } from "lucide-react";
+import { Plus, Save, KeyRound, Sun, Moon } from "lucide-react";
 import type { ActivityLog, Department, Doctor, SessionUser, UserRecord, UserRole } from "@/types/hms";
 import {
   Badge,
@@ -16,10 +16,12 @@ import {
   statusTone,
 } from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
+import { useTheme } from "@/components/ui/ThemeProvider";
 import { formatINR, roleLabel } from "@/lib/utils";
 
 export function SettingsClient({ currentUser }: { currentUser: SessionUser }) {
   const { notify } = useToast();
+  const { theme, setTheme } = useTheme();
   const isAdmin = currentUser.role === "admin";
 
   const [tab, setTab] = useState<"hospital" | "staff" | "doctors" | "security" | "audit">("hospital");
@@ -372,23 +374,64 @@ export function SettingsClient({ currentUser }: { currentUser: SessionUser }) {
       )}
 
       {tab === "security" && (
-        <Card className="max-w-md">
-          <CardHeader title="Change Password" subtitle={`Signed in as ${currentUser.email}`} />
-          <form onSubmit={handlePasswordChange} className="p-4 space-y-3.5">
-            <Field label="Current Password" required>
-              <Input type="password" value={curPass} onChange={(e) => setCurPass(e.target.value)} required />
-            </Field>
-            <Field label="New Password" required hint="Minimum 6 characters">
-              <Input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} required />
-            </Field>
-            <Field label="Confirm New Password" required>
-              <Input type="password" value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} required />
-            </Field>
-            <Button type="submit" variant="primary" loading={saving}>
-              <KeyRound className="w-3.5 h-3.5" /> Update Password
-            </Button>
-          </form>
-        </Card>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 max-w-3xl">
+          <Card>
+            <CardHeader title="Change Password" subtitle={`Signed in as ${currentUser.email}`} />
+            <form onSubmit={handlePasswordChange} className="p-4 space-y-3.5">
+              <Field label="Current Password" required>
+                <Input type="password" value={curPass} onChange={(e) => setCurPass(e.target.value)} required />
+              </Field>
+              <Field label="New Password" required hint="Minimum 6 characters">
+                <Input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} required />
+              </Field>
+              <Field label="Confirm New Password" required>
+                <Input type="password" value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} required />
+              </Field>
+              <Button type="submit" variant="primary" loading={saving}>
+                <KeyRound className="w-3.5 h-3.5" /> Update Password
+              </Button>
+            </form>
+          </Card>
+
+          <Card className="h-fit">
+            <CardHeader
+              title="Appearance"
+              subtitle="Choose your preferred interface theme for this device."
+            />
+            <div className="p-4 space-y-3">
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setTheme("light")}
+                  className={`flex flex-col items-center justify-center gap-2 p-4 rounded-[6px] border text-[13px] font-medium cursor-pointer transition-colors ${
+                    theme === "light"
+                      ? "bg-[#E8F0EB] border-[#2D6A4F] text-[#1E523A]"
+                      : "bg-white border-[#D4D8D1] text-[#4D5650] hover:border-[#2D6A4F]"
+                  }`}
+                >
+                  <Sun className="w-5 h-5" />
+                  Light Mode
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTheme("dark")}
+                  className={`flex flex-col items-center justify-center gap-2 p-4 rounded-[6px] border text-[13px] font-medium cursor-pointer transition-colors ${
+                    theme === "dark"
+                      ? "bg-[#E8F0EB] border-[#2D6A4F] text-[#1E523A]"
+                      : "bg-white border-[#D4D8D1] text-[#4D5650] hover:border-[#2D6A4F]"
+                  }`}
+                >
+                  <Moon className="w-5 h-5" />
+                  Dark Mode
+                </button>
+              </div>
+              <p className="text-[11.5px] text-[#707973]">
+                Invoices and reports always print cleanly in light mode regardless of your active
+                display theme.
+              </p>
+            </div>
+          </Card>
+        </div>
       )}
 
       {tab === "audit" && (
