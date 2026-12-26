@@ -399,10 +399,11 @@ export function SettingsClient({ currentUser }: { currentUser: SessionUser }) {
               subtitle="Choose your preferred interface theme for this device."
             />
             <div className="p-4 space-y-3">
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Color theme">
                 <button
                   type="button"
                   onClick={() => setTheme("light")}
+                  aria-pressed={theme === "light"}
                   className={`flex flex-col items-center justify-center gap-2 p-4 rounded-[6px] border text-[13px] font-medium cursor-pointer transition-colors ${
                     theme === "light"
                       ? "bg-[#E8F0EB] border-[#2D6A4F] text-[#1E523A]"
@@ -415,6 +416,7 @@ export function SettingsClient({ currentUser }: { currentUser: SessionUser }) {
                 <button
                   type="button"
                   onClick={() => setTheme("dark")}
+                  aria-pressed={theme === "dark"}
                   className={`flex flex-col items-center justify-center gap-2 p-4 rounded-[6px] border text-[13px] font-medium cursor-pointer transition-colors ${
                     theme === "dark"
                       ? "bg-[#E8F0EB] border-[#2D6A4F] text-[#1E523A]"
