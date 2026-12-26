@@ -306,6 +306,8 @@ export function PatientsClient() {
           <div className="relative flex-1 min-w-[220px] max-w-sm">
             <Search className="w-3.5 h-3.5 text-[#7D8680] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <Input
+              id="patients-search"
+              name="patients_search"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -316,6 +318,8 @@ export function PatientsClient() {
             />
           </div>
           <Select
+            id="patients-gender-filter"
+            name="gender"
             value={genderFilter}
             onChange={(e) => {
               setGenderFilter(e.target.value);
@@ -330,6 +334,8 @@ export function PatientsClient() {
             <option value="Other">Other</option>
           </Select>
           <Select
+            id="patients-blood-filter"
+            name="blood_group"
             value={bloodFilter}
             onChange={(e) => {
               setBloodFilter(e.target.value);
