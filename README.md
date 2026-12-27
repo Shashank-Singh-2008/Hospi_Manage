@@ -1,9 +1,23 @@
 # Carewell HMS — Hospital Management System
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-hospi--manage--nine.vercel.app-1B4D3E?style=flat-square&logo=vercel&logoColor=white)](https://hospi-manage-nine.vercel.app)
+[![Next.js](https://img.shields.io/badge/Next.js-15-111827?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-2F6F5E?style=flat-square&logo=postgresql&logoColor=white)](https://neon.tech/)
+[![Production Status](https://img.shields.io/badge/Status-Production%20Live-22863A?style=flat-square)](https://hospi-manage-nine.vercel.app/api/health)
+
 A full-stack, enterprise-style Hospital Management System built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS v4**, **Lucide React**, **Recharts**, **jsPDF**, and a **dual-mode database layer**:
 
-- **Production / Vercel:** **PostgreSQL** (`pg`) — works with **Neon**, **Supabase**, Railway, or any Postgres provider via `DATABASE_URL` (auto-creates schema and seeds demo data safely on first request using a PostgreSQL advisory lock).
+- **Production / Vercel:** **PostgreSQL** (`pg`) hosted on **Neon** — works with **Neon**, **Supabase**, Railway, or any Postgres provider via `DATABASE_URL` (auto-creates schema and seeds demo data safely on first request using a PostgreSQL advisory lock).
 - **Local Zero-Setup Dev:** **SQLite** (`node:sqlite`) automatically when `DATABASE_URL` is unset (`./data/hms.db`).
+
+### Live Application
+
+- **App URL:** [https://hospi-manage-nine.vercel.app](https://hospi-manage-nine.vercel.app)
+- **Staff Login:** [https://hospi-manage-nine.vercel.app/login](https://hospi-manage-nine.vercel.app/login)
+- **Health Endpoint:** [https://hospi-manage-nine.vercel.app/api/health](https://hospi-manage-nine.vercel.app/api/health)
+
+![Carewell HMS Admin Dashboard (Light Mode)](docs/screenshots/dashboard-light.png)
 
 ## Deploying to Vercel (Frontend + Backend Together)
 
