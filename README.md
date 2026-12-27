@@ -53,6 +53,7 @@ No separate backend server is needed — all API routes (`src/app/api/**`) and `
    - `DATABASE_URL` — your PostgreSQL connection string (e.g., `postgresql://user:pass@host:5432/dbname?sslmode=require`)
    - `SESSION_SECRET` — a random 32+ character secret string (e.g., generated with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
 4. **Deploy!** On the first request, Carewell HMS automatically runs `PG_SCHEMA_SQL` and seeds the sample hospital dataset safely inside a transaction. *(Optional: you can also run [supabase/schema.sql](supabase/schema.sql) manually.)*
+5. **Verify:** Check `GET /api/health` (live example: [hospi-manage-nine.vercel.app/api/health](https://hospi-manage-nine.vercel.app/api/health)) returns `{"status":"ok","service":"carewell-hms","database":"postgres"}`.
 
 ## Modules
 
@@ -111,8 +112,13 @@ To test against PostgreSQL locally, copy `.env.example` to `.env.local` and set 
 ## Project Structure
 
 ```text
-├── docs/                  # Architecture docs & archived prototype
+├── docs/
+│   ├── screenshots/       # Live production UI screenshots used in README
+│   ├── architecture.md    # System design, ERD, and RBAC reference
+│   ├── deployment.md      # Vercel + PostgreSQL deployment checklist
+│   └── prototypes/        # Archived initial static prototype
 ├── supabase/              # PostgreSQL / Supabase DDL & seed SQL
+├── vercel.json            # Next.js framework & bom1 region configuration
 ├── src/
 │   ├── app/               # Next.js App Router pages & REST API route handlers
 │   ├── components/
