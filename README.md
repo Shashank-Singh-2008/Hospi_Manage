@@ -19,6 +19,30 @@ A full-stack, enterprise-style Hospital Management System built with **Next.js 1
 
 ![Carewell HMS Admin Dashboard (Light Mode)](docs/screenshots/dashboard-light.png)
 
+## Live Screenshots
+
+All screenshots below are captured directly from the live production deployment ([hospi-manage-nine.vercel.app](https://hospi-manage-nine.vercel.app)) backed by Neon PostgreSQL.
+
+### Dark Mode Dashboard & Staff Login
+
+| Admin Dashboard (Dark Mode) | Staff Login Portal |
+| :---: | :---: |
+| ![Admin Dashboard Dark Mode](docs/screenshots/dashboard-dark.png) | ![Staff Login Portal](docs/screenshots/login.png) |
+
+### Core Administrative Modules
+
+| Patient Registration & Directory (`/patients`) | Appointment Scheduling (`/appointments`) |
+| :---: | :---: |
+| ![Patient Registry](docs/screenshots/patients.png) | ![Appointment Scheduling](docs/screenshots/appointments.png) |
+
+| Admissions & Bed Allocation (`/admissions`) | Billing & Payments (`/billing`) |
+| :---: | :---: |
+| ![Admissions and Bed Allocation](docs/screenshots/admissions.png) | ![Billing and Payments](docs/screenshots/billing.png) |
+
+### Reports & Analytics (`/reports`)
+
+![Reports and Analytics](docs/screenshots/reports.png)
+
 ## Deploying to Vercel (Frontend + Backend Together)
 
 No separate backend server is needed — all API routes (`src/app/api/**`) and `src/middleware.ts` deploy automatically as Vercel Functions.
