@@ -6,7 +6,9 @@ Carewell HMS follows a modular, feature-sliced **Next.js 15 App Router** archite
 
 ```text
 ├── docs/
+│   ├── screenshots/               # Live production screenshots rendered in README
 │   ├── architecture.md            # System design, ERD, and RBAC reference
+│   ├── deployment.md              # Vercel + PostgreSQL deployment checklist
 │   └── prototypes/
 │       └── carewell-hms.html      # Archived initial static prototype
 ├── supabase/                      # Cloud PostgreSQL / Supabase deployment files
@@ -77,6 +79,7 @@ erDiagram
 
 ## Dual-Mode Database & Health Check
 
+- **Production topology:** Deployed on Vercel (`bom1` Mumbai) backed by **Neon PostgreSQL** (`sin1` Singapore) at [hospi-manage-nine.vercel.app](https://hospi-manage-nine.vercel.app).
 - **PostgreSQL (`DATABASE_URL` set):** Uses `pg.Pool`, automatically translates `?` placeholders and `CURRENT_TIMESTAMP`, preserves `DATE` strings without UTC drift, runs atomic transactions on a single client, and auto-initializes/seeds on cold start behind a PostgreSQL advisory lock (`pg_advisory_lock`).
 - **SQLite (`DATABASE_URL` empty):** Dynamically loads `node:sqlite` (`./data/hms.db`) for zero-setup local development.
 - **Health endpoint:** `GET /api/health` verifies live DB connectivity (`SELECT 1`) and returns `{ status, service, database, timestamp }` with `Cache-Control: no-store`.
