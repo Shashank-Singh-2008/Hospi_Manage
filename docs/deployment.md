@@ -2,6 +2,10 @@
 
 Carewell HMS runs its Next.js UI and REST API routes together on Vercel — no separate backend server is required.
 
+> **Live Production Deployment:** [https://hospi-manage-nine.vercel.app](https://hospi-manage-nine.vercel.app)  
+> **Hosting:** Vercel (`bom1` Mumbai, Node `22.x`) + **Neon PostgreSQL** (`sin1` Singapore, Free tier)  
+> **Health Check:** [https://hospi-manage-nine.vercel.app/api/health](https://hospi-manage-nine.vercel.app/api/health)
+
 ## 1. Provision PostgreSQL
 
 Create a managed PostgreSQL database using either:
