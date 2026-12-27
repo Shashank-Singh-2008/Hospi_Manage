@@ -67,6 +67,25 @@ No separate backend server is needed — all API routes (`src/app/api/**`) and `
 9. **Light & Dark Mode** — Forest-charcoal dark theme synced via `localStorage` and OS preference, toggleable from the login screen, top navigation bar, and Settings. Invoices and reports always print cleanly in light mode.
 10. **Health Monitoring** (`/api/health`) — Public uptime endpoint checking live database connectivity (`postgres` or `sqlite`) with `Cache-Control: no-store`.
 
+## Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| Framework | Next.js 15 (App Router) + React 19 + TypeScript |
+| Styling & Icons | Tailwind CSS v4, Lucide React, Inter / IBM Plex Mono |
+| Charts & PDFs | Recharts, `jsPDF`, `jspdf-autotable` |
+| Validation | Zod (shared client & server schemas) |
+| Database (Prod) | PostgreSQL (`pg`) on **Neon** (`sin1` Singapore) |
+| Database (Local) | `node:sqlite` (`./data/hms.db` automatic fallback) |
+| Hosting & Region | Vercel Functions (`bom1` Mumbai) |
+
+## Security Highlights
+
+- **Password hashing:** Salted `scrypt` per user (never plaintext).
+- **Session cookies:** HMAC-SHA256 signed HTTP-only cookies with `SameSite=Lax` and dynamic `Secure` flag over HTTPS.
+- **Request protection:** CSRF Origin validation middleware on state-changing `/api/*` requests (`src/middleware.ts`), sliding-window rate limiting on login/password endpoints, and HTTP security headers (CSP, HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`).
+- **RBAC:** Server-side role checks across destructive, billing, and administrative routes.
+
 ## Quick Start (Local)
 
 Requires **Node.js 22+** (verified on **Node.js v24.21.0**).
