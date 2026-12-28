@@ -28,9 +28,9 @@ Carewell HMS follows a modular, feature-sliced **Next.js 15 App Router** archite
 │   │   └── features/              # Domain modules (auth, dashboard, patients, ...)
 │   ├── config/
 │   │   └── navigation.ts          # Central nav registry & demo staff accounts
-│   ├── db/                        # Local SQLite database engine, DDL & seeding
+│   ├── db/                        # Dual-mode PostgreSQL (pg) + SQLite DB layer, DDL & seeding
 │   ├── lib/
-│   │   ├── auth/                  # Salted scrypt hashing & HMAC session cookies
+│   │   ├── auth/                  # Salted scrypt hashing, HMAC sessions & rate limiting
 │   │   ├── pdf/                   # jsPDF invoice generator
 │   │   ├── utils.ts               # INR currency, date, CSV & formatting helpers
 │   │   └── validation.ts          # Zod request/form schemas
