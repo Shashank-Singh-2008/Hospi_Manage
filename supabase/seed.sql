@@ -1,5 +1,9 @@
--- Carewell Hospital Management System — Sample Seed Data for Supabase / PostgreSQL
--- Execute after running supabase/schema.sql
+-- Carewell Hospital Management System — Core Reference Seed Data (PostgreSQL / Supabase)
+-- Execute after running supabase/schema.sql.
+-- Note: This file seeds core reference records only (departments, wards, and hospital_settings).
+-- For the full fictional demo dataset (users, doctors, patients, beds, appointments,
+-- admissions, bills, and payments), let the app auto-seed on first request with DATABASE_URL set,
+-- or run `npm run db:seed -- --force`.
 
 insert into public.departments (name, code, floor, description) values
   ('General Medicine', 'MED', 'Ground Floor', 'Primary internal medicine and outpatient care'),
