@@ -16,4 +16,4 @@ Closes #
 - [ ] `npm run build` passes
 - [ ] Checked light and dark modes (if UI changed)
 - [ ] No secrets, `.env` files, database files, or real patient data included
-- [ ] Updated `supabase/schema.sql` if `PG_SCHEMA_SQL` changed
+- [ ] Kept `PG_SCHEMA_SQL` and `SCHEMA_SQL` in `src/db/schema.ts` aligned (if schema changed)
