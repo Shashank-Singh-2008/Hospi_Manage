@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "db:seed": "node --experimental-strip-types src/db/seed-cli.ts"
+    "db:seed": "npx --yes tsx src/db/seed-cli.ts"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",
@@ -28,6 +28,8 @@
     "@types/node": "^22.10.10",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.31",
     "tailwindcss": "^4.0.6",
     "typescript": "^5.7.3"
   }
