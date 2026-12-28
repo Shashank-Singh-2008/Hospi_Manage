@@ -5,6 +5,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-2F6F5E?style=flat-square&logo=postgresql&logoColor=white)](https://neon.tech/)
 [![Production Status](https://img.shields.io/badge/Status-Production%20Live-22863A?style=flat-square)](https://hospi-manage-nine.vercel.app/api/health)
+[![CI](https://github.com/Shashank-Singh-2008/Hospi_Manage/actions/workflows/ci.yml/badge.svg)](https://github.com/Shashank-Singh-2008/Hospi_Manage/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 
 A full-stack, enterprise-style Hospital Management System built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS v4**, **Lucide React**, **Recharts**, **jsPDF**, and a **dual-mode database layer**:
 
@@ -136,3 +138,9 @@ To test against PostgreSQL locally, copy `.env.example` to `.env.local` and set 
 ```
 
 See [docs/architecture.md](docs/architecture.md) for the entity-relationship diagram and RBAC matrix, and [docs/deployment.md](docs/deployment.md) for the Vercel + PostgreSQL checklist.
+
+## Contributing, Security & License
+
+- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, lint/build checks, and commit conventions.
+- **Security:** Report vulnerabilities privately following [SECURITY.md](SECURITY.md).
+- **License:** Released under the [MIT License](LICENSE).
