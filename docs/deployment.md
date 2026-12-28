@@ -38,3 +38,5 @@ In **Vercel → Project Settings → Environment Variables**, add:
 - Rotate or remove demo staff accounts (`Admin@123`, `Doctor@123`, `Staff@123`, `Bill@123`) and remove quick-fill demo buttons on `/login`.
 - Enable encrypted daily backups and SSL-enforced connections on your PostgreSQL provider.
 - Replace the in-memory login rate limiter with a shared store (e.g., Upstash Redis) if scaling across multiple regions.
+- Migrate monetary columns (`daily_rate`, `subtotal`, `tax_amount`, `total_amount`, `amount_paid`, `balance_amount`, `amount`) from `DOUBLE PRECISION` to `NUMERIC(12,2)` for exact decimal accounting.
+- Keep the GitHub Actions CI workflow (`.github/workflows/ci.yml`) green on `main` (`tsc --noEmit`, `npm run lint`, and `npm run build`).
