@@ -8,12 +8,7 @@ Carewell HMS follows a modular, feature-sliced **Next.js 15 App Router** archite
 ├── docs/
 │   ├── screenshots/               # Live production screenshots rendered in README
 │   ├── architecture.md            # System design, ERD, and RBAC reference
-│   ├── deployment.md              # Vercel + PostgreSQL deployment checklist
-│   └── prototypes/
-│       └── carewell-hms.html      # Archived initial static prototype
-├── supabase/                      # Cloud PostgreSQL / Supabase deployment files
-│   ├── schema.sql
-│   └── seed.sql
+│   └── deployment.md              # Vercel + PostgreSQL deployment checklist
 ├── src/
 │   ├── app/
 │   │   ├── (app)/                 # Server-guarded authenticated routes
