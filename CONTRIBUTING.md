@@ -33,4 +33,4 @@ npm run build
 - Keep changes modular: put reusable primitives in `src/components/ui/`, feature UI in `src/components/features/<module>/`, and Zod schemas in `src/lib/validation.ts`.
 - Follow the existing warm off-white / forest-green enterprise aesthetic and ensure new UI supports both light and dark modes (`data-theme="dark"`).
 - Write clear [Conventional Commits](https://www.conventionalcommits.org/) messages (e.g., `feat(billing): ...`, `fix(auth): ...`, `docs(readme): ...`).
-- Keep `src/db/schema.ts` (`PG_SCHEMA_SQL`) and `supabase/schema.sql` aligned when changing database tables.
+- Keep `PG_SCHEMA_SQL` and `SCHEMA_SQL` in `src/db/schema.ts` aligned when changing database tables.
